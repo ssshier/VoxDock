@@ -15,7 +15,7 @@ pub mod views;
 use app_shell::WorkbenchShell;
 use gpui_kit::{
     AppContext, AssetSource, Bounds, KeyBinding, Menu, MenuItem, Result, SharedString, TaskExt,
-    TitlebarOptions, WindowBounds, WindowOptions, point, px, size,
+    TitlebarOptions, WindowBounds, WindowOptions, px, size,
 };
 use std::borrow::Cow;
 use std::sync::Arc;
@@ -139,7 +139,7 @@ pub fn run_desktop_app() {
         let titlebar = Some(TitlebarOptions {
             title: Some("VoxDock".into()),
             appears_transparent: true,
-            traffic_light_position: Some(point(px(14.0), px(15.0))),
+            traffic_light_position: Some(gpui_kit::point(px(14.0), px(15.0))),
         });
         #[cfg(not(target_os = "macos"))]
         let titlebar = Some(TitlebarOptions {
