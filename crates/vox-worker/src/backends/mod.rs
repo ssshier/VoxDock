@@ -1,3 +1,4 @@
+pub mod llama_server;
 pub mod local_llm;
 pub mod mock;
 pub mod polish_prompt;

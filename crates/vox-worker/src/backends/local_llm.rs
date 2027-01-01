@@ -1,3 +1,4 @@
+use crate::backends::llama_server::LlamaServerEngine;
 use crate::backends::polish_prompt::{
     build_app_prompt, compute_max_new_tokens, finalize_llm_output, resolve_intent,
 };
@@ -36,18 +37,24 @@ impl QuantizedQwen {
     }
 }
 
-struct LoadedGgufLlm {
+struct LoadedCandleGguf {
     model: QuantizedQwen,
     tokenizer: Tokenizer,
     device: Device,
     eos_token_ids: Vec<u32>,
 }
 
+enum LlmRuntime {
+    LlamaServer(LlamaServerEngine),
+    Candle(Box<LoadedCandleGguf>),
+}
+
 /// Local fine-tuned GGUF text polisher supporting Qwen3 / Qwen2.5 models (`0.6B` / `1.7B`)
-/// inside `vox-worker`.
+/// inside `vox-worker`. Prefers `llama-server` (Metal/CUDA FlashAttention + KV prefix reuse +
+/// N-gram speculative lookup) and transparently falls back to embedded Candle GGUF.
 pub struct LocalLlmBackend {
     spec: ModelSpec,
-    gguf: Mutex<LoadedGgufLlm>,
+    runtime: Mutex<LlmRuntime>,
 }
 
 impl LocalLlmBackend {
@@ -76,72 +83,20 @@ impl LocalLlmBackend {
                 format!("custom fine-tuned LLM `{model_id}` requires a GGUF weights directory"),
             )
         })?;
-        let (gguf_path, tok_path) = validate_llm_weights_dir(Path::new(dir_str))?;
-        let device = select_device(compute);
+        let gguf_path = find_gguf_in_dir(Path::new(dir_str))?;
 
-        let mut file = File::open(&gguf_path).map_err(|err| {
-            VoxError::new(VoxErrorKind::Io, format!("open GGUF file failed: {err}"))
-        })?;
-        let mut content = gguf_file::Content::read(&mut file).map_err(|err| {
-            VoxError::new(
-                VoxErrorKind::InvalidInput,
-                format!("parse GGUF header failed: {err}"),
-            )
-        })?;
-        normalize_gguf_tensor_shapes(&mut content);
-        let arch = content
-            .metadata
-            .get("general.architecture")
-            .and_then(|v| v.to_string().ok())
-            .map(String::as_str)
-            .unwrap_or("qwen3")
-            .to_ascii_lowercase();
-
-        let model = if arch.contains("qwen2") && !arch.contains("qwen3") {
-            QuantizedQwen::Qwen2(
-                quantized_qwen2::ModelWeights::from_gguf(content, &mut file, &device).map_err(
-                    |err| {
-                        VoxError::new(
-                            VoxErrorKind::InvalidInput,
-                            format!("load quantized Qwen2 failed: {err}"),
-                        )
-                    },
-                )?,
-            )
-        } else {
-            QuantizedQwen::Qwen3(
-                quantized_qwen3::ModelWeights::from_gguf(content, &mut file, &device).map_err(
-                    |err| {
-                        VoxError::new(
-                            VoxErrorKind::InvalidInput,
-                            format!("load quantized Qwen3 failed: {err}"),
-                        )
-                    },
-                )?,
-            )
-        };
-
-        let tokenizer = Tokenizer::from_file(&tok_path).map_err(|err| {
-            VoxError::new(
-                VoxErrorKind::InvalidInput,
-                format!("load LLM tokenizer.json failed: {err}"),
-            )
-        })?;
-        let mut eos_token_ids = Vec::new();
-        for tok in ["<|im_end|>", "<|endoftext|>", "</s>"] {
-            if let Some(id) = tokenizer.token_to_id(tok) {
-                eos_token_ids.push(id);
-            }
+        if let Some(server) = LlamaServerEngine::try_start(&gguf_path, compute) {
+            return Ok(Self {
+                spec,
+                runtime: Mutex::new(LlmRuntime::LlamaServer(server)),
+            });
         }
 
+        let (gguf_path, tok_path) = validate_llm_weights_dir(Path::new(dir_str))?;
+        let candle = load_candle_gguf(&gguf_path, &tok_path, compute)?;
         Ok(Self {
             spec,
-            gguf: Mutex::new(LoadedGgufLlm {
-                model,
-                tokenizer,
-                device,
-                eos_token_ids,
-            }),
+            runtime: Mutex::new(LlmRuntime::Candle(Box::new(candle))),
         })
     }
 
@@ -149,56 +104,25 @@ impl LocalLlmBackend {
         let started = Instant::now();
         let prompt = build_app_prompt(req);
         let mut guard = self
-            .gguf
+            .runtime
             .lock()
             .map_err(|_| VoxError::new(VoxErrorKind::WorkerCrashed, "LLM mutex poisoned"))?;
 
-        guard.model.clear_kv_cache();
-        let encoding = guard.tokenizer.encode(prompt, true).map_err(|err| {
-            VoxError::new(VoxErrorKind::InvalidInput, format!("tokenize failed: {err}"))
-        })?;
-        let prompt_tokens = encoding.get_ids();
-        if prompt_tokens.is_empty() {
-            return Ok(PolishResult {
-                raw_text: req.raw_text.clone(),
-                polished_text: req.raw_text.clone(),
-                model_id: self.spec.id.clone(),
-                applied_edits: vec!["empty_prompt_passthrough".into()],
-                elapsed_ms: started.elapsed().as_millis() as u64,
-            });
-        }
-
-        let input_text_tokens = guard
-            .tokenizer
-            .encode(req.raw_text.as_str(), false)
-            .map(|e| e.get_ids().len())
-            .unwrap_or_else(|_| req.raw_text.chars().count());
-        let max_new_tokens = compute_max_new_tokens(resolve_intent(req), input_text_tokens);
-
-        let input = Tensor::new(prompt_tokens, &guard.device)
-            .and_then(|t| t.unsqueeze(0))
-            .map_err(map_candle_err)?;
-        let logits = guard.model.forward(&input, 0).map_err(map_candle_err)?;
-        let mut next_token = argmax_last_token(&logits)?;
-        let mut generated = Vec::new();
-
-        for offset in (prompt_tokens.len()..).take(max_new_tokens) {
-            if guard.eos_token_ids.contains(&next_token) {
-                break;
+        let (decoded, engine_tag) = match &mut *guard {
+            LlmRuntime::LlamaServer(server) => {
+                let est_tokens = req.raw_text.chars().count().max(1);
+                let max_new = compute_max_new_tokens(resolve_intent(req), est_tokens);
+                let raw = server.complete(&prompt, max_new)?;
+                let tag = server.backend_label().to_string();
+                (raw, tag)
             }
-            generated.push(next_token);
-            let step = Tensor::new(&[next_token], &guard.device)
-                .and_then(|t| t.unsqueeze(0))
-                .map_err(map_candle_err)?;
-            let logits = guard.model.forward(&step, offset).map_err(map_candle_err)?;
-            next_token = argmax_last_token(&logits)?;
-        }
+            LlmRuntime::Candle(candle) => {
+                let raw = run_candle_decode(candle, req, &prompt)?;
+                (raw, "candle".into())
+            }
+        };
 
-        let decoded = guard.tokenizer.decode(&generated, true).map_err(|err| {
-            VoxError::new(VoxErrorKind::WorkerCrashed, format!("decode failed: {err}"))
-        })?;
         let (final_text, fell_back) = finalize_llm_output(req, &decoded);
-
         Ok(PolishResult {
             raw_text: req.raw_text.clone(),
             polished_text: final_text,
@@ -206,11 +130,126 @@ impl LocalLlmBackend {
             applied_edits: vec![if fell_back {
                 "fallback_raw_text".into()
             } else {
-                "local_llm_polish".into()
+                format!("local_llm_polish:{engine_tag}")
             }],
             elapsed_ms: started.elapsed().as_millis() as u64,
         })
     }
+}
+
+fn load_candle_gguf(
+    gguf_path: &Path,
+    tok_path: &Path,
+    compute: ComputeBackend,
+) -> VoxResult<LoadedCandleGguf> {
+    let device = select_device(compute);
+    tracing::info!("loading Candle GGUF polisher on device {:?}", device);
+
+    let mut file = File::open(gguf_path)
+        .map_err(|err| VoxError::new(VoxErrorKind::Io, format!("open GGUF file failed: {err}")))?;
+    let mut content = gguf_file::Content::read(&mut file).map_err(|err| {
+        VoxError::new(
+            VoxErrorKind::InvalidInput,
+            format!("parse GGUF header failed: {err}"),
+        )
+    })?;
+    normalize_gguf_tensor_shapes(&mut content);
+    let arch = content
+        .metadata
+        .get("general.architecture")
+        .and_then(|v| v.to_string().ok())
+        .map(String::as_str)
+        .unwrap_or("qwen3")
+        .to_ascii_lowercase();
+
+    let model = if arch.contains("qwen2") && !arch.contains("qwen3") {
+        QuantizedQwen::Qwen2(
+            quantized_qwen2::ModelWeights::from_gguf(content, &mut file, &device).map_err(
+                |err| {
+                    VoxError::new(
+                        VoxErrorKind::InvalidInput,
+                        format!("load quantized Qwen2 failed: {err}"),
+                    )
+                },
+            )?,
+        )
+    } else {
+        QuantizedQwen::Qwen3(
+            quantized_qwen3::ModelWeights::from_gguf(content, &mut file, &device).map_err(
+                |err| {
+                    VoxError::new(
+                        VoxErrorKind::InvalidInput,
+                        format!("load quantized Qwen3 failed: {err}"),
+                    )
+                },
+            )?,
+        )
+    };
+
+    let tokenizer = Tokenizer::from_file(tok_path).map_err(|err| {
+        VoxError::new(
+            VoxErrorKind::InvalidInput,
+            format!("load LLM tokenizer.json failed: {err}"),
+        )
+    })?;
+    let mut eos_token_ids = Vec::new();
+    for tok in ["<|im_end|>", "<|endoftext|>", "</s>"] {
+        if let Some(id) = tokenizer.token_to_id(tok) {
+            eos_token_ids.push(id);
+        }
+    }
+
+    Ok(LoadedCandleGguf {
+        model,
+        tokenizer,
+        device,
+        eos_token_ids,
+    })
+}
+
+fn run_candle_decode(
+    candle: &mut LoadedCandleGguf,
+    req: &PolishRequest,
+    prompt: &str,
+) -> VoxResult<String> {
+    candle.model.clear_kv_cache();
+    let encoding = candle.tokenizer.encode(prompt, true).map_err(|err| {
+        VoxError::new(VoxErrorKind::InvalidInput, format!("tokenize failed: {err}"))
+    })?;
+    let prompt_tokens = encoding.get_ids();
+    if prompt_tokens.is_empty() {
+        return Ok(req.raw_text.clone());
+    }
+
+    let input_text_tokens = candle
+        .tokenizer
+        .encode(req.raw_text.as_str(), false)
+        .map(|e| e.get_ids().len())
+        .unwrap_or_else(|_| req.raw_text.chars().count());
+    let max_new_tokens = compute_max_new_tokens(resolve_intent(req), input_text_tokens);
+
+    let input = Tensor::new(prompt_tokens, &candle.device)
+        .and_then(|t| t.unsqueeze(0))
+        .map_err(map_candle_err)?;
+    let logits = candle.model.forward(&input, 0).map_err(map_candle_err)?;
+    let mut next_token = argmax_last_token(&logits)?;
+    let mut generated = Vec::new();
+
+    for offset in (prompt_tokens.len()..).take(max_new_tokens) {
+        if candle.eos_token_ids.contains(&next_token) {
+            break;
+        }
+        generated.push(next_token);
+        let step = Tensor::new(&[next_token], &candle.device)
+            .and_then(|t| t.unsqueeze(0))
+            .map_err(map_candle_err)?;
+        let logits = candle.model.forward(&step, offset).map_err(map_candle_err)?;
+        next_token = argmax_last_token(&logits)?;
+    }
+
+    candle.tokenizer.decode(&generated, true).map_err(|err| {
+        VoxError::new(VoxErrorKind::WorkerCrashed, format!("decode failed: {err}"))
+    })
 }
 
 #[async_trait]
@@ -233,14 +272,14 @@ impl LlmPolisherBackend for LocalLlmBackend {
     }
 }
 
-pub fn validate_llm_weights_dir(dir: &Path) -> VoxResult<(PathBuf, PathBuf)> {
+fn find_gguf_in_dir(dir: &Path) -> VoxResult<PathBuf> {
     if !dir.exists() || !dir.is_dir() {
         return Err(VoxError::new(
             VoxErrorKind::ModelNotInstalled,
             format!("LLM weights directory does not exist: {}", dir.display()),
         ));
     }
-    let gguf = std::fs::read_dir(dir)
+    std::fs::read_dir(dir)
         .ok()
         .into_iter()
         .flatten()
@@ -252,7 +291,11 @@ pub fn validate_llm_weights_dir(dir: &Path) -> VoxResult<(PathBuf, PathBuf)> {
                 VoxErrorKind::ModelNotInstalled,
                 format!("no .gguf weights file found in {}", dir.display()),
             )
-        })?;
+        })
+}
+
+pub fn validate_llm_weights_dir(dir: &Path) -> VoxResult<(PathBuf, PathBuf)> {
+    let gguf = find_gguf_in_dir(dir)?;
     let tok = dir.join("tokenizer.json");
     if !tok.exists() {
         return Err(VoxError::new(
@@ -276,11 +319,10 @@ fn argmax_last_token(logits: &Tensor) -> VoxResult<u32> {
         2 => logits.squeeze(0).map_err(map_candle_err)?,
         _ => logits.clone(),
     };
-    let idx = squeezed
+    squeezed
         .argmax(0)
         .and_then(|t| t.to_scalar::<u32>())
-        .map_err(map_candle_err)?;
-    Ok(idx)
+        .map_err(map_candle_err)
 }
 
 /// Strips leading singleton dimensions added when newer `llama-quantize` writes
@@ -300,10 +342,12 @@ fn normalize_gguf_tensor_shapes(content: &mut gguf_file::Content) {
 
 fn select_device(compute: ComputeBackend) -> Device {
     #[cfg(target_os = "macos")]
-    if matches!(compute, ComputeBackend::Metal)
-        && let Ok(Ok(dev)) = std::panic::catch_unwind(|| Device::new_metal(0))
-    {
-        return dev;
+    if matches!(compute, ComputeBackend::Metal) {
+        match std::panic::catch_unwind(|| Device::new_metal(0)) {
+            Ok(Ok(dev)) => return dev,
+            Ok(Err(err)) => tracing::warn!("Metal init failed ({err}); falling back to CPU"),
+            Err(_) => tracing::warn!("Metal init panicked; falling back to CPU"),
+        }
     }
     #[cfg(feature = "cuda")]
     if matches!(compute, ComputeBackend::Cuda)

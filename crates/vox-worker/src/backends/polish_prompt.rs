@@ -251,18 +251,9 @@ fn looks_hallucinated(raw: &str, out: &str, self_correction: bool, remove_filler
     let lower_out = out.to_ascii_lowercase();
     let lower_raw = raw.to_ascii_lowercase();
     for marker in [
-        "作为一个ai",
-        "作为ai",
-        "抱歉，我无法",
-        "抱歉,我无法",
-        "当然可以",
-        "好的，我来",
-        "好的，以下是",
-        "as an ai",
-        "i'm sorry, i",
-        "sure, here",
-        "here is the",
-        "i can help you",
+        "作为一个ai", "作为ai", "抱歉，我无法", "抱歉,我无法", "当然可以",
+        "好的，我来", "好的，以下是", "as an ai", "i'm sorry, i", "sure, here",
+        "here is the", "i can help you",
     ] {
         if lower_out.contains(marker) && !lower_raw.contains(marker) {
             return true;
@@ -276,16 +267,8 @@ fn looks_hallucinated(raw: &str, out: &str, self_correction: bool, remove_filler
     let effective_raw_units = if remove_fillers {
         let mut stripped = raw.to_string();
         for f in [
-            "嗯那个就是说",
-            "呃怎么说呢",
-            "嗯那个",
-            "呃那个",
-            "就是说",
-            "然后那个",
-            "那个啥",
-            "那个",
-            "嗯",
-            "呃",
+            "嗯那个就是说", "呃怎么说呢", "嗯那个", "呃那个", "就是说",
+            "然后那个", "那个啥", "那个", "嗯", "呃",
         ] {
             stripped = stripped.replace(f, "");
         }
@@ -301,11 +284,22 @@ fn looks_hallucinated(raw: &str, out: &str, self_correction: bool, remove_filler
         .iter()
         .any(|m| lower_raw.contains(m));
 
+    let new_ascii_bonus: usize = if !has_correction {
+        let raw_ascii = extract_tokens(&lower_raw, false);
+        extract_tokens(&lower_out, false)
+            .iter()
+            .filter(|t| t.chars().any(|c| c.is_ascii_alphabetic()) && !raw_ascii.contains(t))
+            .map(|t| t.len().div_ceil(2))
+            .sum()
+    } else {
+        0
+    };
+    let adjusted_out_units = out_units.saturating_add(new_ascii_bonus);
     let over_compressed = if has_correction {
         effective_raw_units >= 8 && out_units.saturating_mul(100) < effective_raw_units.saturating_mul(40)
     } else {
-        (effective_raw_units >= 8 && out_units.saturating_mul(100) < effective_raw_units.saturating_mul(72))
-            || (effective_raw_units >= 4 && out_units.saturating_mul(2) < effective_raw_units)
+        (effective_raw_units >= 8 && adjusted_out_units.saturating_mul(100) < effective_raw_units.saturating_mul(72))
+            || (effective_raw_units >= 4 && adjusted_out_units.saturating_mul(2) < effective_raw_units)
     };
     if over_compressed {
         return true;
@@ -485,6 +479,9 @@ mod tests {
         let (py_out, py_fb) = finalize_llm_output(&py, "帮我用 Python 写个脚本把 LoRA 权重合并导出成 GGUF。");
         assert!(!py_fb && py_out == "帮我用 Python 写个脚本把 LoRA 权重合并导出成 GGUF。");
         assert!(finalize_llm_output(&py, "帮我用 Python 写个脚本把 LoRA 权重合并导出成 ONNX。").1);
+
+        let ops = make_req("重启一下恩金克斯再看一下普罗米修斯的监控面板", VoiceWorkflowMode::Dictate, None);
+        assert!(!finalize_llm_output(&ops, "重启一下 Nginx，再看一下 Prometheus 的监控面板。").1);
     }
 
     #[test]
