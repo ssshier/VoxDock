@@ -13,6 +13,7 @@ members = [
     "crates/voxdock",
     "xtask",
 ]
+exclude = ["third_party/tinyasr"]
 
 [workspace.package]
 version = "0.1.0"
@@ -47,7 +48,7 @@ serde_json = { version = "1" }
 sha2 = "0.10"
 tempfile = "3"
 thiserror = "2"
-tinyasr = { git = "https://github.com/dkaraush/tinyasr.git", branch = "main" }
+tinyasr = { path = "third_party/tinyasr" }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "io-util", "io-std", "process", "net"] }
 toml = "0.8"
 tracing = "0.1"
