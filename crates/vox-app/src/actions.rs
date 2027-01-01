@@ -28,6 +28,18 @@ pub(crate) fn apply_startup_env_overrides(state: &mut WorkbenchState) {
     {
         state.orb_visible = true;
     }
+    if std::env::var("VOXDOCK_SHOW_ONBOARDING")
+        .map(|v| v.trim() == "1" || v.trim().eq_ignore_ascii_case("true"))
+        .unwrap_or(false)
+    {
+        state.show_onboarding = true;
+    }
+    if std::env::var("VOXDOCK_SKIP_ONBOARDING")
+        .map(|v| v.trim() == "1" || v.trim().eq_ignore_ascii_case("true"))
+        .unwrap_or(false)
+    {
+        state.show_onboarding = false;
+    }
 }
 
 pub(crate) fn build_tray_labels(i18n: &I18n) -> TrayLabels {

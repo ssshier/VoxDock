@@ -154,6 +154,17 @@ pub fn open_permission_settings(target: PermissionTarget) -> VoxResult<()> {
     Ok(())
 }
 
+pub fn reveal_app_in_explorer() -> VoxResult<()> {
+    if let Ok(exe) = std::env::current_exe() {
+        Command::new("explorer")
+            .arg(format!("/select,{}", exe.display()))
+            .creation_flags(CREATE_NO_WINDOW)
+            .spawn()
+            .map_err(|err| VoxError::new(VoxErrorKind::Io, err.to_string()))?;
+    }
+    Ok(())
+}
+
 struct EnumQuery {
     target_pid: u32,
     match_main: bool,

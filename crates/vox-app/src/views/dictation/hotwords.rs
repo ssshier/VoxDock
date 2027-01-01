@@ -11,9 +11,12 @@ pub fn render_hotwords_card(
     cx: &mut Context<WorkbenchShell>,
 ) -> impl IntoElement {
     let card = div()
-        .p(px(18.0))
-        .rounded(px(12.0))
+        .p(px(20.0))
+        .rounded(px(18.0))
         .bg(palette.bg_surface)
+        .border_1()
+        .border_color(palette.border_subtle)
+        .shadow_sm()
         .flex()
         .flex_col()
         .gap(px(12.0))

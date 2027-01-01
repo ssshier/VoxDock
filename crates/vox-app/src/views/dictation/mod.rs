@@ -4,7 +4,7 @@ pub mod polish_bar;
 pub mod stats;
 
 use crate::app_shell::WorkbenchShell;
-use crate::components::render_status_pill;
+use crate::components::{render_native_switch, render_status_pill};
 use crate::state::WorkbenchState;
 use crate::theme::{VoxPalette, typo};
 use gpui_kit::{Context, FontWeight, SharedString, div, prelude::*, px};
@@ -47,20 +47,33 @@ pub fn render_dictation_view(
                 .id(SharedString::from(id))
                 .h(px(26.0))
                 .px(px(10.0))
-                .rounded_full()
+                .rounded(px(7.0))
+                .border_1()
+                .border_color(if active {
+                    palette.accent_border
+                } else {
+                    palette.border_default
+                })
                 .flex()
                 .items_center()
                 .cursor_pointer()
                 .bg(if active {
-                    palette.bg_active
+                    palette.badge_accent_bg
                 } else {
-                    palette.control_track
+                    palette.bg_surface
+                })
+                .hover(|s| {
+                    s.bg(if active {
+                        palette.badge_accent_bg
+                    } else {
+                        palette.bg_elevated
+                    })
                 })
                 .text_size(px(typo::CAPTION))
                 .font_weight(if active {
                     FontWeight::SEMIBOLD
                 } else {
-                    FontWeight::NORMAL
+                    FontWeight::MEDIUM
                 })
                 .text_color(if active {
                     palette.accent
@@ -76,8 +89,10 @@ pub fn render_dictation_view(
 
     let mode_segmented = div()
         .p(px(3.0))
-        .rounded(px(9.0))
-        .bg(palette.bg_canvas)
+        .rounded(px(10.0))
+        .bg(palette.control_track)
+        .border_1()
+        .border_color(palette.border_subtle)
         .flex()
         .items_center()
         .gap(px(2.0))
@@ -107,9 +122,10 @@ pub fn render_dictation_view(
         .child(
             div()
                 .id("btn-dictation-primary")
-                .h(px(36.0))
-                .px(px(18.0))
-                .rounded_full()
+                .h(px(38.0))
+                .px(px(20.0))
+                .rounded(px(10.0))
+                .shadow_sm()
                 .flex()
                 .items_center()
                 .cursor_pointer()
@@ -130,14 +146,19 @@ pub fn render_dictation_view(
             el.child(
                 div()
                     .id("btn-dictation-cancel")
-                    .h(px(36.0))
+                    .h(px(38.0))
                     .px(px(14.0))
-                    .rounded_full()
+                    .rounded(px(10.0))
+                    .border_1()
+                    .border_color(palette.border_default)
+                    .shadow_sm()
                     .flex()
                     .items_center()
                     .cursor_pointer()
-                    .bg(palette.control_track)
+                    .bg(palette.bg_surface)
+                    .hover(|s| s.bg(palette.bg_elevated))
                     .text_size(px(typo::UI))
+                    .font_weight(FontWeight::MEDIUM)
                     .text_color(palette.fg_primary)
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.on_cancel_dictation(cx);
@@ -156,16 +177,13 @@ pub fn render_dictation_view(
         )
     };
 
-    let auto_paste_label = if state.settings.auto_paste_enabled {
-        i18n.t("dictation-auto-paste-on")
-    } else {
-        i18n.t("dictation-auto-paste-off")
-    };
-
     let control_card = div()
-        .p(px(18.0))
-        .rounded(px(12.0))
+        .p(px(20.0))
+        .rounded(px(18.0))
         .bg(palette.bg_surface)
+        .border_1()
+        .border_color(palette.border_subtle)
+        .shadow_sm()
         .flex()
         .flex_col()
         .gap(px(14.0))
@@ -201,35 +219,15 @@ pub fn render_dictation_view(
                 .justify_between()
                 .gap(px(8.0))
                 .child(hotkey_chips)
-                .child(
-                    div()
-                        .id("toggle-auto-paste")
-                        .h(px(26.0))
-                        .px(px(11.0))
-                        .rounded_full()
-                        .flex()
-                        .items_center()
-                        .cursor_pointer()
-                        .bg(if state.settings.auto_paste_enabled {
-                            palette.bg_active
-                        } else {
-                            palette.control_track
-                        })
-                        .text_size(px(typo::CAPTION))
-                        .text_color(if state.settings.auto_paste_enabled {
-                            palette.accent
-                        } else {
-                            palette.fg_secondary
-                        })
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.on_toggle_auto_paste(cx);
-                        }))
-                        .child(format!(
-                            "{}: {}",
-                            i18n.t("dictation-auto-paste"),
-                            auto_paste_label
-                        )),
-                ),
+                .child(render_native_switch(
+                    "toggle-auto-paste",
+                    state.settings.auto_paste_enabled,
+                    Some(i18n.t("dictation-auto-paste")),
+                    palette,
+                    cx.listener(|this, _, _, cx| {
+                        this.on_toggle_auto_paste(cx);
+                    }),
+                )),
         );
 
     let controls_row = div()
@@ -289,18 +287,23 @@ fn render_mode_option(
     div()
         .id(id)
         .h(px(26.0))
-        .px(px(11.0))
-        .rounded(px(6.0))
+        .px(px(12.0))
+        .rounded(px(7.0))
         .flex()
         .items_center()
         .cursor_pointer()
         .bg(if active {
-            palette.bg_elevated
+            palette.bg_surface
         } else {
-            palette.bg_canvas
+            palette.control_track
         })
+        .when(active, |el| el.shadow_sm())
         .text_size(px(typo::CAPTION))
-        .font_weight(FontWeight::MEDIUM)
+        .font_weight(if active {
+            FontWeight::SEMIBOLD
+        } else {
+            FontWeight::MEDIUM
+        })
         .text_color(if active {
             palette.fg_primary
         } else {

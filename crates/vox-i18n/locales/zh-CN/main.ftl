@@ -236,3 +236,56 @@ voices-qwen3-no-clone-banner = 检测到本地目录为旧版 Qwen3-TTS CustomVo
 voices-qwen3-no-clone-error = 本地 Qwen3-TTS 权重为旧版 CustomVoice，不支持声音克隆。请删除旧目录后重新下载 Qwen3-TTS Base。
 voices-qwen3-no-clone-speak-error = 本地 Qwen3-TTS 权重为旧版 CustomVoice，不支持朗读克隆音色。请删除旧目录后重新下载 Qwen3-TTS Base。
 voices-base-needs-cloned-banner = 当前 Qwen3-TTS Base 为零样本克隆模型，不含内置预设音色。请先录制 3–10 秒人声并创建克隆音色后朗读。
+
+sidebar-section-workspace = 工作台
+sidebar-section-config = 资源与配置
+sidebar-analysis-title = 听写概览
+sidebar-analysis-unit = 累计字数
+sidebar-analysis-sub = 纯本地离线运行
+
+settings-onboarding-title = 首次使用引导向导
+settings-onboarding-hint = 重新查看权限拖动授权、离线模型下载与快捷键配置向导。
+settings-onboarding-reopen = 打开引导向导
+
+onboarding-badge = 快速引导
+onboarding-btn-skip = 跳过引导
+onboarding-btn-prev = 上一步
+onboarding-btn-next = 下一步
+onboarding-btn-start = 开始配置
+onboarding-btn-finish = 进入 VoxDock
+
+onboarding-step-welcome = 欢迎
+onboarding-step-permissions = 系统权限
+onboarding-step-models = 模型下载
+onboarding-step-ready = 开始使用
+
+onboarding-welcome-title = 欢迎使用 VoxDock
+onboarding-welcome-subtitle = 极简、纯本地离线的 macOS 语音输入工作台。只需几步即可完成权限与模型配置，随时可跳过。
+onboarding-feature-offline-title = 100% 本地离线
+onboarding-feature-offline-desc = 语音识别与 AI 纠错均在本机完成，隐私零上传。
+onboarding-feature-hotkey-title = 全局热键自动上屏
+onboarding-feature-hotkey-desc = 在任意编辑器或聊天框按下快捷键，说完自动粘贴。
+onboarding-feature-polish-title = 轻量 AI 精修排版
+onboarding-feature-polish-desc = 自动去除口水词、修正中英混排术语与标点。
+
+onboarding-perm-title = 开启 macOS 系统权限
+onboarding-perm-subtitle = 授予以下权限后，即可在任意应用使用全局热键与自动上屏；授权后状态会自动变绿。
+onboarding-perm-request = 请求授权
+onboarding-perm-drag-title = 拖动添加权限（推荐快捷方式）
+onboarding-perm-drag-desc = 如果系统设置列表中未自动出现 VoxDock，可一键打开访达与隐私设置，直接将 VoxDock.app 图标拖入右侧列表即可生效。
+onboarding-perm-drag-source = VoxDock.app
+onboarding-perm-drag-arrow = 拖入右侧列表
+onboarding-perm-drag-target = 隐私与安全性 · 辅助功能
+onboarding-perm-btn-open-both = 一键打开设置与访达
+onboarding-perm-btn-reveal = 在访达中显示应用
+
+onboarding-models-title = 下载离线语音模型
+onboarding-models-subtitle = 选择一套本地语音识别模型立即下载，或直接跳过稍后在“模型中心”配置。
+onboarding-models-skip-hint = 提示：TinyASR 体积小、启动最快；Qwen3-ASR 精度更高。可随时跳过并稍后下载。
+
+onboarding-ready-title = 一切准备就绪
+onboarding-ready-subtitle = 现在可以在任意输入框按下全局快捷键开始听写，也可以随时开启桌面悬浮球。
+onboarding-ready-hotkey-label = 当前全局快捷键
+onboarding-ready-mode-label = 触发模式
+onboarding-ready-orb-label = 桌面悬浮球
+onboarding-ready-orb-hint = 开启后可在屏幕边缘点击悬浮球快速开始或停止录音。

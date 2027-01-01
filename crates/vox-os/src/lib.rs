@@ -8,6 +8,9 @@ pub mod tray;
 #[cfg(target_os = "macos")]
 pub mod macos;
 
+#[cfg(target_os = "macos")]
+pub mod macos_onboarding;
+
 #[cfg(target_os = "windows")]
 pub mod windows;
 
@@ -122,6 +125,47 @@ pub fn open_permission_settings(target: PermissionTarget) -> VoxResult<()> {
     {
         let _ = target;
         Ok(())
+    }
+}
+
+/// Triggers the native OS permission prompt where supported, falling back to opening Settings.
+pub fn request_permission(target: PermissionTarget) -> VoxResult<()> {
+    #[cfg(target_os = "macos")]
+    {
+        macos_onboarding::request_permission(target)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        open_permission_settings(target)
+    }
+}
+
+/// Reveals the running VoxDock app bundle / executable in Finder or File Explorer
+/// so users can drag it directly into macOS Privacy & Security permission lists.
+pub fn reveal_app_in_finder() -> VoxResult<()> {
+    #[cfg(target_os = "macos")]
+    {
+        macos_onboarding::reveal_app_in_finder()
+    }
+    #[cfg(target_os = "windows")]
+    {
+        windows::reveal_app_in_explorer()
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    {
+        Ok(())
+    }
+}
+
+/// Opens the target Privacy Settings pane alongside Finder highlighting `VoxDock.app`.
+pub fn open_drag_permission_setup(target: PermissionTarget) -> VoxResult<()> {
+    #[cfg(target_os = "macos")]
+    {
+        macos_onboarding::open_drag_permission_setup(target)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        open_permission_settings(target)
     }
 }
 

@@ -1,5 +1,8 @@
 use crate::app_shell::WorkbenchShell;
-use crate::components::render_status_pill;
+use crate::components::{
+    render_active_indicator, render_lucide_icon, render_native_switch, render_secondary_button,
+    render_status_pill,
+};
 use crate::state::WorkbenchState;
 use crate::theme::{VoxPalette, typo};
 use gpui_kit::{Context, FontWeight, SharedString, div, prelude::*, px};
@@ -91,35 +94,45 @@ fn render_model_group_card(
             .flatten(),
     };
 
-    let (status_text, status_color) = if !feature_enabled {
-        (i18n.t("polish-off-short"), palette.fg_muted)
-    } else if kind == ModelKind::Asr && state.is_loading_asr {
-        (i18n.t("status-model-loading"), palette.accent)
-    } else if let Some(id) = running_id {
-        (
-            format!("{} · {id}", i18n.t("models-status-running")),
-            palette.success,
-        )
-    } else {
-        (i18n.t("models-status-standby"), palette.fg_muted)
-    };
-
-    let mut header_right = div()
+    let mut header_row = div()
         .flex()
         .flex_wrap()
         .items_center()
+        .justify_between()
         .gap(px(8.0))
-        .child(render_status_pill(status_text, status_color, palette));
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(8.0))
+                .child(render_lucide_icon(
+                    icon_path,
+                    16.0,
+                    if feature_enabled {
+                        palette.accent
+                    } else {
+                        palette.fg_muted
+                    },
+                ))
+                .child(
+                    div()
+                        .text_size(px(typo::SECTION_TITLE))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(palette.fg_primary)
+                        .child(i18n.t(title_key)),
+                ),
+        );
 
     if kind == ModelKind::Llm {
-        header_right = header_right.child(render_feature_toggle_pill(
+        let switch_label = if llm_enabled {
+            i18n.t("polish-state-on")
+        } else {
+            i18n.t("polish-state-off")
+        };
+        header_row = header_row.child(render_native_switch(
             "btn-models-toggle-polish",
             llm_enabled,
-            if llm_enabled {
-                i18n.t("polish-state-on")
-            } else {
-                i18n.t("polish-state-off")
-            },
+            Some(switch_label),
             palette,
             cx.listener(|this, _, _, cx| this.on_toggle_polish_enabled(cx)),
         ));
@@ -128,43 +141,16 @@ fn render_model_group_card(
     let mut card = div()
         .w_full()
         .min_w_0()
-        .p(px(18.0))
-        .rounded(px(12.0))
+        .p(px(20.0))
+        .rounded(px(18.0))
         .bg(palette.bg_surface)
+        .border_1()
+        .border_color(palette.border_subtle)
+        .shadow_sm()
         .flex()
         .flex_col()
-        .gap(px(10.0))
-        .child(
-            div()
-                .flex()
-                .flex_wrap()
-                .items_center()
-                .justify_between()
-                .gap(px(8.0))
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(8.0))
-                        .child(crate::components::render_lucide_icon(
-                            icon_path,
-                            16.0,
-                            if feature_enabled {
-                                palette.accent
-                            } else {
-                                palette.fg_muted
-                            },
-                        ))
-                        .child(
-                            div()
-                                .text_size(px(typo::SECTION_TITLE))
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .text_color(palette.fg_primary)
-                                .child(i18n.t(title_key)),
-                        ),
-                )
-                .child(header_right),
-        )
+        .gap(px(12.0))
+        .child(header_row)
         .child(
             div()
                 .text_size(px(typo::META))
@@ -219,164 +205,130 @@ fn render_model_group_card(
         let dl_model_id = spec.id.clone();
         let row_btn_id = SharedString::from(format!("select-model-{}", spec.id));
         let dl_btn_id = SharedString::from(format!("download-model-{}", spec.id));
-        let row_btn_label = if is_active {
-            i18n.t("settings-model-active")
+
+        let right_action = if is_active {
+            render_active_indicator(i18n.t("settings-model-active"), palette).into_any_element()
+        } else if !is_installed && spec.hf_repo.is_some() {
+            let dl_label = if dl_progress.is_some() {
+                i18n.t("settings-model-downloading")
+            } else {
+                i18n.t("settings-model-download")
+            };
+            render_secondary_button(
+                dl_btn_id,
+                dl_label,
+                Some("icons/download.svg"),
+                palette,
+                cx.listener(move |this, _, _, cx| {
+                    this.on_download_model(&dl_model_id, cx);
+                }),
+            )
+            .into_any_element()
         } else {
-            i18n.t("settings-model-select")
+            render_secondary_button(
+                row_btn_id,
+                i18n.t("settings-model-select"),
+                None,
+                palette,
+                cx.listener(move |this, _, _, cx| match kind {
+                    ModelKind::Asr => this.on_select_asr_model(&model_id, cx),
+                    ModelKind::Llm => {
+                        if !this.state.settings.polish.enabled {
+                            this.state.settings.polish.enabled = true;
+                        }
+                        this.on_select_llm_model(&model_id, cx);
+                    }
+                }),
+            )
+            .into_any_element()
         };
+
+        let mut left_col = div()
+            .flex_1()
+            .min_w_0()
+            .flex()
+            .flex_col()
+            .gap(px(4.0))
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .items_center()
+                    .gap(px(6.0))
+                    .child(
+                        div()
+                            .text_size(px(typo::UI))
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(palette.fg_primary)
+                            .child(spec.display_name.clone()),
+                    )
+                    .when(is_installed, |el| {
+                        el.child(render_status_pill(
+                            i18n.t("settings-model-installed"),
+                            palette.success,
+                            palette,
+                        ))
+                    })
+                    .when(is_running, |el| {
+                        el.child(render_status_pill(
+                            i18n.t("models-status-running"),
+                            palette.accent,
+                            palette,
+                        ))
+                    }),
+            )
+            .child(
+                div()
+                    .text_size(px(typo::CAPTION))
+                    .text_color(palette.fg_secondary)
+                    .child(meta),
+            );
+
+        if let Some(dp) = dl_progress {
+            let pct = (dp.ratio.clamp(0.0, 1.0) * 100.0).round();
+            left_col = left_col.child(
+                div()
+                    .w(px(220.0))
+                    .h(px(4.0))
+                    .mt(px(2.0))
+                    .rounded_full()
+                    .bg(palette.control_track)
+                    .overflow_hidden()
+                    .child(
+                        div()
+                            .h_full()
+                            .w(gpui_kit::relative(pct / 100.0))
+                            .rounded_full()
+                            .bg(palette.accent_fill),
+                    ),
+            );
+        }
 
         card = card.child(
             div()
                 .w_full()
-                .p(px(12.0))
-                .rounded(px(10.0))
+                .px(px(14.0))
+                .py(px(12.0))
+                .rounded(px(12.0))
                 .bg(if is_active {
                     palette.bg_active
                 } else {
                     palette.bg_canvas
                 })
+                .border_1()
+                .border_color(if is_active {
+                    palette.accent_border
+                } else {
+                    palette.border_subtle
+                })
                 .flex()
                 .items_center()
                 .justify_between()
-                .gap(px(10.0))
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .flex()
-                        .flex_col()
-                        .gap(px(3.0))
-                        .child(
-                            div()
-                                .flex()
-                                .flex_wrap()
-                                .items_center()
-                                .gap(px(6.0))
-                                .child(
-                                    div()
-                                        .text_size(px(typo::UI))
-                                        .font_weight(FontWeight::MEDIUM)
-                                        .text_color(palette.fg_primary)
-                                        .child(spec.display_name.clone()),
-                                )
-                                .when(is_installed, |el| {
-                                    el.child(render_status_pill(
-                                        i18n.t("settings-model-installed"),
-                                        palette.success,
-                                        palette,
-                                    ))
-                                })
-                                .when(is_running, |el| {
-                                    el.child(render_status_pill(
-                                        i18n.t("models-status-running"),
-                                        palette.accent,
-                                        palette,
-                                    ))
-                                }),
-                        )
-                        .child(
-                            div()
-                                .text_size(px(typo::CAPTION))
-                                .text_color(palette.fg_secondary)
-                                .child(meta),
-                        ),
-                )
-                .child(
-                    div()
-                        .flex_shrink_0()
-                        .flex()
-                        .items_center()
-                        .gap(px(8.0))
-                        .when(!is_installed && spec.hf_repo.is_some(), |el| {
-                            el.child(
-                                div()
-                                    .id(dl_btn_id)
-                                    .h(px(28.0))
-                                    .px(px(12.0))
-                                    .rounded_full()
-                                    .flex()
-                                    .items_center()
-                                    .cursor_pointer()
-                                    .bg(palette.control_track)
-                                    .hover(|s| s.bg(palette.bg_elevated))
-                                    .text_size(px(typo::CAPTION))
-                                    .text_color(palette.fg_primary)
-                                    .on_click(cx.listener(move |this, _, _, cx| {
-                                        this.on_download_model(&dl_model_id, cx);
-                                    }))
-                                    .child(if dl_progress.is_some() {
-                                        i18n.t("settings-model-downloading")
-                                    } else {
-                                        i18n.t("settings-model-download")
-                                    }),
-                            )
-                        })
-                        .child(
-                            div()
-                                .id(row_btn_id)
-                                .h(px(28.0))
-                                .px(px(12.0))
-                                .rounded_full()
-                                .flex()
-                                .items_center()
-                                .cursor_pointer()
-                                .bg(if is_active {
-                                    palette.accent_fill
-                                } else {
-                                    palette.control_track
-                                })
-                                .text_size(px(typo::CAPTION))
-                                .font_weight(FontWeight::MEDIUM)
-                                .text_color(if is_active {
-                                    palette.on_accent
-                                } else {
-                                    palette.fg_primary
-                                })
-                                .on_click(cx.listener(move |this, _, _, cx| match kind {
-                                    ModelKind::Asr => this.on_select_asr_model(&model_id, cx),
-                                    ModelKind::Llm => {
-                                        if !this.state.settings.polish.enabled {
-                                            this.state.settings.polish.enabled = true;
-                                        }
-                                        this.on_select_llm_model(&model_id, cx);
-                                    }
-                                }))
-                                .child(row_btn_label),
-                        ),
-                ),
+                .gap(px(12.0))
+                .child(left_col)
+                .child(div().flex_shrink_0().child(right_action)),
         );
     }
 
     card
-}
-
-fn render_feature_toggle_pill(
-    id: &'static str,
-    enabled: bool,
-    label: String,
-    palette: VoxPalette,
-    on_click: impl Fn(&gpui_kit::ClickEvent, &mut gpui_kit::Window, &mut gpui_kit::App) + 'static,
-) -> impl IntoElement {
-    div()
-        .id(id)
-        .h(px(26.0))
-        .px(px(11.0))
-        .rounded_full()
-        .flex()
-        .items_center()
-        .cursor_pointer()
-        .bg(if enabled {
-            palette.accent_fill
-        } else {
-            palette.control_track
-        })
-        .text_size(px(typo::CAPTION))
-        .font_weight(FontWeight::MEDIUM)
-        .text_color(if enabled {
-            palette.on_accent
-        } else {
-            palette.fg_primary
-        })
-        .on_click(on_click)
-        .child(label)
 }

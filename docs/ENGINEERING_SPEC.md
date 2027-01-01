@@ -15,15 +15,15 @@ VoxDock/
 ├── .github/workflows/ci.yml    # macos-14 + windows-latest 双平台 CI
 ├── xtask/                      # 质量门禁与打包（check-loc / ci / bundle-macos / bundle-windows）
 └── crates/
-    ├── vox-core/               # 领域模型、设置、IPC 协议、错误类型
+    ├── vox-core/               # 领域模型、设置（含 onboarding_completed）、IPC 协议、错误类型
     ├── vox-i18n/               # Fluent (zh-CN / en-US) 双语资源与键对齐单测
     ├── vox-store/              # SQLite 持久化（dictation_history / hotwords / schema）
     ├── vox-audio/              # cpal 采集、16kHz 重采样、能量 VAD、WAV 编解码
-    ├── vox-os/                 # macOS / Windows 系统适配（热键、粘贴、托盘、浮层、单实例）
+    ├── vox-os/                 # macOS / Windows 系统适配（热键、粘贴、托盘、浮层、单实例、权限引导）
     ├── vox-models/             # manifest 解析、硬件探测、断点续传下载与 SHA256 校验
     ├── vox-worker/             # 独立推理子进程（TinyASR / Qwen3-ASR / Candle Qwen3 GGUF）
     ├── vox-engine/             # 听写状态机、Worker Supervisor、热词替换、本地路径管理
-    ├── vox-app/                # gpui-kit UI（壳层、4 页面视图、悬浮球与悬浮胶囊）
+    ├── vox-app/                # gpui-kit UI（壳层、跨平台 Header、4 页面视图、引导向导、悬浮层）
     └── voxdock/                # 桌面应用入口二进制
 ```
 
@@ -53,7 +53,26 @@ VoxDock/
 
 ---
 
-## 3. 硬件加速与模型管理（`vox-models`）
+## 3. UI 分层与前端模块拆分（`vox-app`）
+
+为确保所有 `.rs` 文件严格满足 `≤ 500` 行并保持跨平台一致，`vox-app` 按职责拆分为：
+
+- **壳层与跨平台 Header**：
+  - `lib.rs`：双平台均配置 `TitlebarOptions { appears_transparent: true, .. }`（macOS 额外指定 `traffic_light_position: Some(point(14, 15))`）。
+  - `app_shell.rs`：主壳层状态、事件轮询（浮层动画 `16ms` / 待机 `40ms`）与页面分发。
+  - `app_chrome.rs`：`228px` 左侧边栏（Journal 概览卡 + 分组导航）与 `52px` 主 Header（拖拽区 + 浮动毛玻璃工具栏）。
+  - `components/window_controls.rs`：Windows / Linux 专属右上角 `46×52px × 3` 窗口控制框（`WindowControlArea::Min / Max / Close`），与 macOS 同库编译以保证跨平台零回归。
+- **原生设计系统原语**：
+  - `theme/tokens.rs`：`VoxPalette`（Light / Dark 全套语义令牌、浅底徽章、开关轨道、Windows 关闭红与多彩 KPI 瓦片色）与 `typo` 8 档字阶。
+  - `components/status_pill.rs`：`20px` 浅语义底只读状态徽章。
+  - `components/controls.rs`：`render_secondary_button`（白底描边按钮）、`render_active_indicator`（浅蓝勾号选中态）与 `render_native_switch`（胶囊开关）。
+- **新手引导与权限实时轮询**：
+  - `actions_onboarding.rs` + `views/onboarding/{mod,steps_intro,steps_setup}.rs`：4 步可跳过引导向导，状态持久化于 `AppSettings::onboarding_completed`。
+  - `overlay_host.rs`：引导向导开启或停留在系统设置页时，每 1 秒轮询一次 `vox_os::check_permissions()` 实时更新权限徽章。
+
+---
+
+## 4. 硬件加速与模型管理（`vox-models`）
 
 - **硬件后端探测（`crates/vox-models/src/hardware.rs`）**：
   - macOS：Apple Silicon 默认选择 `ComputeBackend::Metal`，否则 `Cpu`。
@@ -67,23 +86,24 @@ VoxDock/
 
 ---
 
-## 4. 跨平台系统集成（`vox-os` 与 `vox-app`）
+## 5. 跨平台系统集成（`vox-os` 与 `vox-app`）
 
-| 能力 | macOS (`crates/vox-os/src/macos.rs`) | Windows (`crates/vox-os/src/windows.rs`) |
+| 能力 | macOS (`macos.rs` / `macos_onboarding.rs`) | Windows (`windows.rs`) |
 |---|---|---|
 | 粘贴注入 | `CGEvent` 合成 `⌘V` | 零额外依赖 Win32 `user32::SendInput` 合成 `Ctrl+V` |
 | 窗口显隐与唤醒 | `NSApplication` / `NSWindow` | Win32 `ShowWindow` / `SetForegroundWindow` / `EnumWindows` |
+| 权限引导与定位 | `AXIsProcessTrustedWithOptions` / `CGRequestListenEventAccess` / `reveal_app_in_finder` / `open_drag_permission_setup` | 自动返回 `NotApplicable` 或打开对应设置页 |
 | 非抢焦浮层样式 | `NSPanel` 非激活置顶圆角（`setBecomesKeyOnlyIfNeeded` + `resign_popup_key_focus`） | Win32 `SetWindowLongPtrW` 设置 `WS_EX_TOOLWINDOW \| WS_EX_NOACTIVATE` |
 | 托盘图标 (`tray.rs`) | `44×44` 超采样抗锯齿 Template Image | 高对比 `#3B82F6` 图标 |
 | 单实例保护 (`single_instance.rs`) | 本地锁文件 + 唤醒已有实例 | 本地锁文件 + 唤醒已有窗口 |
-| 主窗口外壳 (`vox-app`) | 透明标题栏、红绿灯 `point(14,15)`、顶栏左留白 `80px`、`⌘Q/⌘W` | 原生标题栏、顶栏左留白 `16px`、`Ctrl+Q/Ctrl+W` |
+| 主窗口外壳 (`vox-app`) | 透明标题栏、红绿灯 `point(14,15)`、侧栏左留白 `78px`、`⌘Q/⌘W` | 透明一体化标题栏、侧栏左上品牌标识、右上 `138px` 原生控制框、`Ctrl+Q/Ctrl+W` |
 | GUI 子系统 (`voxdock/src/main.rs`) | 标准 `.app` 启动 | Release 下启用 `#![windows_subsystem = "windows"]` |
 
 > Windows FFI 均直接通过 `#[link(name = "user32")]` / `#[link(name = "kernel32")]` 声明，不引入额外 Cargo 依赖，确保 `--locked` 离线构建稳定。
 
 ---
 
-## 5. 数据持久化（`vox-store`）
+## 6. 数据持久化（`vox-store`）
 
 使用内嵌 SQLite（`rusqlite` `bundled`）持久化两类核心数据：
 - `dictation_history`：保存听写结果、所用模型 ID、音频时长（ms）与时间戳，支持分页读取、单条删除与统计汇总（总字数、WPM、节省时长）。
@@ -91,7 +111,7 @@ VoxDock/
 
 ---
 
-## 6. 质量门禁、CI 与跨平台打包
+## 7. 质量门禁、CI 与跨平台打包
 
 ### 本地门禁与 GitHub Actions
 `.github/workflows/ci.yml` 在 `macos-14` 与 `windows-latest` 双平台矩阵运行：
@@ -100,6 +120,6 @@ VoxDock/
 
 ### 打包命令（`xtask`）
 - **macOS**：`cargo xtask bundle-macos [--install] [--dmg] [--adhoc] [--identity NAME]`
-  - 产出 `dist/VoxDock.app`（内置 `voxdock` 与同级 `vox-worker`、`Info.plist`、`voxdock.icns`），默认自动检测钥匙串中的 `"VoxDock Local"` 证书签名（保持辅助功能/输入监控权限跨构建不失效），未找到时回退 ad-hoc 签名，可选 `--dmg` 生成镜像。
+  - 产出 `dist/VoxDock.app`（内置 `voxdock` 与同级 `vox-worker`、`Info.plist`、`voxdock.icns`），默认自动检测钥匙串中的 `"VoxDock Local"` 证书签名（保持辅助功能/输入监控权限跨构建不失效），支持 `--adhoc` 显式 ad-hoc 签名与 `--dmg` 镜像打包。
 - **Windows**：`cargo xtask bundle-windows [--cuda] [--zip]`
   - 产出 `dist/VoxDock-windows/`（内置 `voxdock.exe`、`vox-worker.exe` 与运行说明），可选 `--cuda` 编译 CUDA 特性、`--zip` 生成压缩分发包。

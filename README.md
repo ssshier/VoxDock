@@ -9,6 +9,7 @@
 ## 核心特性
 
 - **即按即说、无感上屏**：全局热键（`⌥Space` / `⌃Space` / `F8`）或非抢焦桌面悬浮球触发录音，识别完成后自动保护并恢复系统剪贴板快照，直接粘贴至前台光标处。
+- **跨平台原生界面与新手引导**：macOS Tahoe（Journal / Shortcuts 风格）与 Windows 11 Fluent 一体化透明标题栏双平台兼容（macOS 左上角红绿灯避让、Windows 右上角 `— ☐ ✕` 窗口控制框与 Snap Layouts）；内置 4 步可跳过新手引导（支持拖动授权、1 秒实时权限检测与模型下载）。
 - **独立推理子进程隔离（`vox-worker`）**：所有模型加载与推理运行在独立进程中（NDJSON stdio IPC），异常自动回收重建，不拖垮主界面。
 - **多本地 ASR 引擎**：
   - **TinyASR（INT4）**：`tinyasr-zh` / `tinyasr-en` / `tinyasr-yue`，极轻量、低内存、毫秒级响应。
@@ -27,11 +28,11 @@ VoxDock/
 │   ├── vox-i18n/        # Fluent (zh-CN / en-US) 双语本地化
 │   ├── vox-store/       # SQLite 持久化（听写历史、个人热词表）
 │   ├── vox-audio/       # cpal 16kHz 录音、尾音缓冲、能量 VAD 与 WAV 编解码
-│   ├── vox-os/          # macOS / Windows 系统集成（热键、粘贴、托盘、非抢焦浮层、单实例）
+│   ├── vox-os/          # macOS / Windows 系统集成（热键、粘贴、托盘、非抢焦浮层、权限引导、单实例）
 │   ├── vox-models/      # 模型清单、硬件加速探测与断点续传下载器
 │   ├── vox-worker/      # 独立推理子进程（TinyASR / Qwen3-ASR / Candle Qwen3 GGUF）
 │   ├── vox-engine/      # 会话编排、Worker Supervisor、热词替换与本地路径管理
-│   ├── vox-app/         # gpui-kit 桌面壳层、4 页面视图、悬浮胶囊与悬浮球
+│   ├── vox-app/         # gpui-kit 桌面壳层、跨平台 Header、4 页面视图、新手引导与悬浮层
 │   └── voxdock/         # 桌面应用入口二进制
 ├── xtask/               # 本地 CI 门禁、LOC 检查与 macOS / Windows 打包脚本
 ├── models/manifest.toml # 内置 5 ASR + 2 自定义精修槽位清单
@@ -55,7 +56,8 @@ cargo xtask ci
 # 生成 dist/VoxDock.app（自动检测钥匙串中的 "VoxDock Local" 证书，未找到时使用 ad-hoc 签名）
 cargo xtask bundle-macos
 
-# 可选：生成 .dmg 或指定签名证书
+# 显式 ad-hoc 签名构建 / 生成 .dmg / 指定签名证书
+cargo xtask bundle-macos --adhoc
 cargo xtask bundle-macos --dmg
 cargo xtask bundle-macos --identity "VoxDock Local"
 ```
@@ -79,5 +81,5 @@ cargo xtask bundle-windows --cuda --zip
 - [`AGENTS.md`](AGENTS.md) — 仓库开发与质量门禁规范
 - [`docs/PRODUCT.md`](docs/PRODUCT.md) — 产品规格说明书
 - [`docs/ENGINEERING_SPEC.md`](docs/ENGINEERING_SPEC.md) — 工程架构与跨平台实现规范
-- [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md) — Tonal Borderless Workbench 设计规范
+- [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md) — macOS Tahoe & Windows 11 Fluent 设计规范
 - [`docs/specs/TEMPLATE.md`](docs/specs/TEMPLATE.md) — 新功能轻量规格模板

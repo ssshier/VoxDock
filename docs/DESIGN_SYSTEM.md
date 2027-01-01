@@ -1,28 +1,34 @@
-# VoxDock 设计规范（Tonal Borderless Workbench · `gpui-kit`）
+# VoxDock 设计规范（macOS Native Tahoe & Windows 11 Fluent · `gpui-kit`）
 
 > **版本**：`v0.1.0`  
-> **核心语言**：少线条色阶分层（Tonal Surfaces）+ 单一电光蓝强调色 + 极简无文字悬浮层  
+> **核心语言**：Apple 原生分层美学（Journal / Shortcuts 暖色表面 + 浮动毛玻璃工具栏）× Windows 11 Fluent 一体化标题栏兼容 + 严格控件职责分层 + 极简无文字悬浮层  
 > **源码事实源**：
 > - 主题令牌：`crates/vox-app/src/theme/tokens.rs`
-> - 外壳布局：`crates/vox-app/src/app_shell.rs`
-> - 品牌与图标：`crates/vox-app/src/components/{brand_mark.rs, nav_icons.rs}`、`assets/icons/`、`crates/vox-os/src/tray.rs`
-> - 听写视图：`crates/vox-app/src/views/dictation/{mod.rs, stats.rs, polish_bar.rs, history.rs, hotwords.rs}`
+> - 外壳与跨平台 Header：`crates/vox-app/src/lib.rs`、`crates/vox-app/src/app_shell.rs`、`crates/vox-app/src/app_chrome.rs`、`crates/vox-app/src/components/window_controls.rs`
+> - 通用原生控件：`crates/vox-app/src/components/{controls.rs, status_pill.rs, brand_mark.rs, nav_icons.rs}`
+> - 核心视图：`crates/vox-app/src/views/{dictation/, models/, settings/, onboarding/}`
 > - 非抢焦悬浮层：`crates/vox-app/src/overlay/{mod.rs, floating_orb.rs}`、`crates/vox-app/src/components/waveform.rs`
 
 ---
 
-## 1. 设计原则
+## 1. 核心设计原则
 
-1. **少线条、色阶分层（Tonal Surfaces over Borders）**：
-   - 通过清晰的明度层级（外框 `bg_sidebar` → 主画布 `bg_canvas` → 卡片 `bg_surface` → 内嵌控件 `control_track`）建立视觉层次，避免冗余 `1px` 分割线与硬边框。
-   - 仅在选中高亮（`accent_border`）或错误提示框上使用克制的语义描边。
-2. **中性骨架 + 单一电光蓝强调色**：
-   - 完整支持 **Light（冰蓝冷灰）** 与 **Dark（黑曜石）** 双主题。
-   - 全站统一使用电光蓝强调色（浅色 `#0169CC`，深色 `#3B82F6` / `#2563EB`）；录音红、成功绿、警告琥珀、危险红仅用于真实状态反馈。
-3. **三区一体化外壳 + 四角倒角画布**：
-   - 顶栏（`42px`）、左侧图标轨（`60px`）与右/底 `12px` 留白共享 `bg_sidebar`，主内容区（`bg_canvas`）以四角统一 `14px` 圆角嵌入其中。
-4. **浮层零文字干扰**：
-   - 桌面悬浮胶囊与悬浮球移除一切多余文案、模式标签与计时数字，仅通过形状、色彩、声波与微动效传达状态，且永不抢占前台焦点。
+1. **暖色原生表面与克制阴影（Native Tahoe Surfaces）**：
+   - 浅色模式采用微暖石膏画布（`#FAF9F8`）与浅暖灰侧边栏（`#F2F1EF`），纯白卡片（`#FFFFFF`）配 `1px` 发丝边（`border_subtle`）与轻盈 `shadow_sm()`；深色模式采用原生碳灰分层（`#141416` → `#1C1C1E` → `#222225`）。
+   - 顶部工具栏采用半透明毛玻璃胶囊（`glass_bg` + `glass_border` + `shadow_sm()`），与内容区控件清晰区分。
+2. **严格的控件语义分层（Status vs. Button vs. Switch vs. Primary CTA）**：
+   - **只读状态徽章（`render_status_pill`）**：`20px` 高、`6px` 圆角、浅色语义底（绿/蓝/琥珀/中性）+ `5.5px` 状态圆点 + 语义文字，绝不与按钮混淆。
+   - **次级可点击按钮（`render_secondary_button`）**：`28px` 高、`8px` 圆角、纯白表面底（`bg_surface`）+ `1px` 默认边框（`border_default`）+ `shadow_sm()`，悬停微沉至 `bg_elevated`。
+   - **已选中/当前使用指示器（`render_active_indicator`）**：`28px` 高、`8px` 圆角、浅蓝底（`badge_accent_bg`）+ `accent_border` + `✓` 图标 + 蓝字，不再使用刺眼的实心蓝块。
+   - **布尔开关（`render_native_switch`）**：`34×20px` 胶囊滑轨（开启 `accent_fill` / 关闭 `switch_track_off`）+ `16×16px` 纯白圆钮（`switch_thumb`），用于所有二元开关（`AI 纠错排版`、`自动上屏`、`显示悬浮球`）。
+   - **主操作按钮（Primary CTA）**：实心系统蓝（Light `#007AFF` / Dark `#0A84FF`），每个页面或区块严格控制在 **至多 1 个**（如 `开始听写`、`预热当前 ASR`、`添加热词`）。
+3. **信息去重与单动作清晰度**：
+   - 运行态信息只在「顶部摘要栏」与「对应模型行」展示，不在分组卡片标题栏重复堆砌 `运行中 · <model_id>` 徽章。
+   - 未安装的模型行仅展示单一的 `下载模型` 按钮（配下载图标），不并排显示尚未可用的 `设为默认`；下载过程中行内直接展示进度条。
+4. **macOS 与 Windows 视觉一等兼容**：
+   - 双平台均采用 `appears_transparent: true` 一体化无割裂标题栏：macOS 左上角避让红绿灯，Windows/Linux 左上角展示品牌标识、最右上角原生尺寸集成 `— / ☐(❐) / ✕` 窗口控制框并支持 Snap Layouts。
+5. **浮层零文字干扰**：
+   - 桌面悬浮胶囊与悬浮球不显示多余文案与计时数字，仅通过形状、色彩、声波与微动效传达状态，且永不抢占前台焦点。
 
 ---
 
@@ -30,35 +36,56 @@
 
 所有颜色由 `crates/vox-app/src/theme/tokens.rs` 统一导出，视图代码禁止硬编码色值。
 
-### 2.1 表面与文字令牌
+### 2.1 表面、边框与文字令牌
 
 | 语义令牌 | Light | Dark | 用途 |
 |---|---|---|---|
-| `bg_sidebar` | `#EDF2F7` | `#0B0B0E` | 顶栏、左侧图标轨及主画布右/底外框底色 |
-| `bg_canvas` | `#F3F6FA` | `#111114` | 主工作台内容画布底色、卡片内嵌文本气泡底色 |
-| `bg_surface` | `#FFFFFF` | `#18181C` | KPI 卡片、控制卡、历史卡、模型与设置卡片底色 |
-| `bg_elevated` | `#F8FAFC` | `#202026` | 悬停抬升底色 |
-| `bg_hover` | `rgba(15,23,42,0.04)` | `rgba(255,255,255,0.05)` | 顶栏图标钮、侧栏导航项悬停底色 |
-| `bg_active` | `rgba(1,105,204,0.09)` | `rgba(59,130,246,0.13)` | 侧栏当前激活项、预设选中项淡蓝底色 |
-| `control_track` | `#E8EEF5` | `#212127` | 次要按钮、状态胶囊、分段轨道与进度底轨 |
-| `fg_primary` | `#18181B` | `#F4F4F5` | 主标题、正文、激活项文字 |
-| `fg_secondary` | `#52525B` | `#A1A1AA` | 副标题、次级说明、默认图标色 |
-| `fg_muted` | `#8E8E93` | `#71717A` | 占位提示、弱信息文案 |
-| `border_subtle` | `rgba(15,23,42,0.04)` | `rgba(255,255,255,0.03)` | 极微弱发丝边 |
-| `border_default` | `rgba(15,23,42,0.08)` | `rgba(255,255,255,0.07)` | 弹窗外框与次级确认框轮廓 |
+| `bg_sidebar` | `#F2F1EF` | `#1C1C1E` | `228px` 左侧边栏底色 |
+| `bg_sidebar_active` | `rgba(0,0,0,0.063)` | `rgba(255,255,255,0.102)` | 侧边栏当前导航选中项底色 |
+| `bg_canvas` | `#FAF9F8` | `#141416` | 主工作台内容画布与内嵌列表行底色 |
+| `bg_surface` | `#FFFFFF` | `#222225` | 卡片、原生次级按钮、模态窗底色 |
+| `bg_elevated` | `#F5F4F2` | `#2C2C30` | 次级按钮与列表项悬停抬升底色 |
+| `bg_hover` | `rgba(0,0,0,0.039)` | `rgba(255,255,255,0.063)` | 侧栏导航项与 Windows 窗口按钮悬停底色 |
+| `bg_active` | `rgba(0,122,255,0.078)` | `rgba(10,132,255,0.141)` | 当前激活模型行浅蓝底色 |
+| `control_track` | `#ECECEB` | `#2C2C30` | 分段器轨道、进度条底轨、热词标签底色 |
+| `glass_bg` | `rgba(255,255,255,0.91)` | `rgba(44,44,48,0.90)` | 顶部浮动毛玻璃胶囊底色 |
+| `glass_border` | `rgba(0,0,0,0.086)` | `rgba(255,255,255,0.118)` | 顶部浮动毛玻璃胶囊描边 |
+| `backdrop` | `rgba(29,29,31,0.322)` | `rgba(0,0,0,0.549)` | 新手引导模态遮罩层 |
+| `fg_primary` | `#1D1D1F` | `#F5F5F7` | 主标题、正文、按钮主文案 |
+| `fg_secondary` | `#6E6E73` | `#AEAEB2` | 副标题、说明文案、次级图标 |
+| `fg_muted` | `#8E8E93` | `#8E8E93` | 分组标题、占位提示、时间戳 |
+| `border_subtle` | `rgba(0,0,0,0.051)` | `rgba(255,255,255,0.071)` | 卡片外框、侧栏分割线、列表分隔线 |
+| `border_default` | `rgba(0,0,0,0.110)` | `rgba(255,255,255,0.133)` | 原生次级按钮描边、快捷键芯片边框 |
 
-### 2.2 强调色与语义状态色
+### 2.2 强调色、语义徽章、开关与窗口控制色
 
 | 语义令牌 | Light | Dark | 用途 |
 |---|---|---|---|
-| `accent` | `#0169CC` | `#3B82F6` | 激活导航图标、KPI 数值、处理态谐波 |
-| `accent_fill` | `#0169CC` | `#2563EB` | 主操作按钮、激活开关底色 |
-| `accent_border` | `rgba(1,105,204,0.33)` | `rgba(59,130,246,0.40)` | 高亮语义描边 |
-| `on_accent` | `#FFFFFF` | `#FFFFFF` | 实心强调按钮文字与图标 |
-| `recording` | `#DC2626` | `#F87171` | 录音呼吸点、实时录音波形 |
-| `success` | `#15803D` | `#4ADE80` | 引擎就绪、权限已授权、完成态对勾 |
-| `warning` | `#B45309` | `#FBBF24` | 权限待授权、模型未就绪提示 |
-| `danger` | `#B91C1C` | `#EF4444` | 删除操作与错误提示 |
+| `accent` / `accent_fill` | `#007AFF` | `#0A84FF` | 系统蓝强调色、唯一主操作按钮、Switch 开启轨 |
+| `accent_border` | `rgba(0,122,255,0.333)` | `rgba(10,132,255,0.40)` | 激活行、`✓ 当前使用` 指示器与选中芯片描边 |
+| `on_accent` | `#FFFFFF` | `#FFFFFF` | 主按钮与关闭红底上的文字/图标色 |
+| `recording` / `danger` | `#FF3B30` | `#FF453A` | 录音红点/波形、错误边框、删除悬停 |
+| `success` | `#28A745` | `#30D158` | 引擎就绪、已下载、权限已授权 |
+| `warning` | `#D97706` | `#FFD60A` | 权限待授权、热键未激活 |
+| `badge_success_bg` | `rgba(52,199,89,0.118)` | `rgba(48,209,88,0.149)` | 成功状态徽章浅底 |
+| `badge_accent_bg` | `rgba(0,122,255,0.094)` | `rgba(10,132,255,0.165)` | 运行中徽章与 `✓ 当前使用` 浅蓝底 |
+| `badge_warning_bg` | `rgba(255,149,0,0.118)` | `rgba(255,214,10,0.141)` | 警告状态徽章浅底 |
+| `badge_neutral_bg` | `rgba(0,0,0,0.043)` | `rgba(255,255,255,0.078)` | 待机/未适用徽章中性浅底 |
+| `switch_track_off` | `rgba(0,0,0,0.110)` | `rgba(255,255,255,0.157)` | 原生 Switch 关闭态滑轨底色 |
+| `switch_thumb` | `#FFFFFF` | `#FFFFFF` | 原生 Switch 圆形滑块 |
+| `win_close_hover` | `#E81123` | `#E81123` | Windows 11 右上角关闭按钮悬停红 |
+
+### 2.3 Shortcuts 风格多彩圆角瓦片令牌
+
+| 语义令牌 | Light | Dark | 用途 |
+|---|---|---|---|
+| `card_indigo` | `#8A8BF4` | `#6366E8` | 侧边栏「听写概览」Journal 风格摘要卡 |
+| `card_blue` | `#4B6BF5` | `#3B5BDB` | 听写页 KPI 瓦片（语速） |
+| `card_coral` | `#FF7E67` | `#E0604A` | 听写页 KPI 瓦片（节省时间） |
+| `card_amber` | `#F5B800` | `#D99B00` | 听写页 KPI 瓦片（累计字数） |
+| `card_slate` | `#8C94A0` | `#5A616E` | 备用中性多彩瓦片 |
+| `card_badge_bg` | `rgba(255,255,255,0.22)` | `rgba(255,255,255,0.157)` | 瓦片左上角圆形图标底 |
+| `card_on_color` / `_muted` | `#FFFFFF` / `86%` | `#FFFFFF` / `80%` | 彩色瓦片文字与副标题 |
 
 ---
 
@@ -68,43 +95,53 @@
 
 | 常量 | 字号（px） | 用途 |
 |---|---:|---|
-| `PAGE_TITLE` | `20.0` | 模块页标题 |
-| `HERO_VALUE` | `20.0` | 听写页 3 列 KPI 核心数值 |
-| `SECTION_TITLE` | `14.0` | 卡片分区主标题 |
-| `BODY` | `13.5` | 顶栏标题、识别结果正文 |
-| `UI` | `13.0` | 主操作按钮、列表项标题 |
-| `META` | `12.0` | 次级说明、历史记录正文 |
-| `CAPTION` | `11.0` | 状态胶囊、快捷键芯片、模型元信息 |
-| `BADGE` | `10.0` | 微标签与快捷键后缀 |
+| `PAGE_TITLE` | `22.0` | 主 Header 页面大标题 |
+| `HERO_VALUE` | `24.0` | 听写页多彩 KPI 瓦片核心数值 |
+| `SECTION_TITLE` | `15.0` | 卡片分区主标题 |
+| `BODY` | `13.5` | 识别结果正文、引导页正文 |
+| `UI` | `13.0` | 导航项、主操作按钮、列表项主标题 |
+| `META` | `12.0` | 卡片副说明、Switch 标签、错误提示 |
+| `CAPTION` | `11.0` | 状态徽章、次级按钮、顶部毛玻璃胶囊、模型元信息 |
+| `BADGE` | `10.0` | 微标签与快捷键角标 |
 
 ---
 
-## 4. 品牌标识与 Lucide 图标体系
+## 4. 跨平台窗口外壳与 Header 规范（`1220×780`）
 
-- **应用图标（`assets/icons/`）**：6 柱圆角声波（青蓝至电光蓝渐变），第 4 柱顶部融合四角 AI 星芒，导出 `voxdock.icns`、`voxdock.ico`、`voxdock-icon-{1024,512,256}.png` 与内嵌单色 `voxdock/mark.svg`。
-- **系统托盘图标（`crates/vox-os/src/tray.rs`）**：`44×44`（`4×4` 超采样抗锯齿）六柱星芒图标；macOS 使用 Template Image 自动适配浅/深色菜单栏，Windows / Linux 使用高对比电光蓝 `#3B82F6`。
-- **左侧 4 项导航图标（`components/nav_icons.rs`，基于 `gpui_kit::assets::AllAssets` Lucide SVG）**：
-  - 听写与输入：`icons/mic.svg`
-  - 个人词典：`icons/book-open.svg`
-  - 模型中心：`icons/box.svg`
-  - 系统设置：`icons/settings.svg`（底部固定）
+主窗口采用「`228px` 左侧边栏 + 右侧主画布」两栏结构，双平台均开启透明标题栏（`appears_transparent: true`）：
+
+### 4.1 左侧边栏（`228px`，`bg_sidebar`）
+- **顶部条（`48px`，`WindowControlArea::Drag`）**：
+  - **macOS**：`pl(78px)` 避让红绿灯（`point(14, 15)`），右侧放置 `30×30px` 毛玻璃星芒按钮（随时重开新手引导）。
+  - **Windows / Linux**：`px(14px)`，左侧展示 `18px` `voxdock/mark.svg` + `VoxDock` 品牌标题，右侧放置星芒按钮。
+- **听写概览卡**：Journal 风格 `card_indigo` 圆角卡（`rounded(18px)`），展示累计字数与纯本地离线运行说明，点击直达听写页。
+- **分组导航**：`工作台`（听写与输入 + 历史计数、个人词典 + 热词计数）与 `资源与配置`（模型中心、系统设置），每项 `34px` 高、`10px` 圆角、采用系统蓝 Lucide 图标。
+
+### 4.2 主区域顶部 Header（`52px`）
+- **左侧**：`pl(28px)` 页面大标题（`PAGE_TITLE`，22px Bold），占满弹性空间并绑定 `WindowControlArea::Drag` 支持拖拽。
+- **右侧毛玻璃工具栏**：`30px` 高圆角毛玻璃胶囊依次为「引擎状态/当前模型」（点击直达模型中心）、「中/EN 切换」、「浅/深主题切换」。
+- **平台差异对齐**：
+  - **macOS**：工具栏右侧留白 `pr(28px)`，与下方内容区右边距严格对齐。
+  - **Windows / Linux**：工具栏右侧间隔 `12px` → `1×18px` 细竖分割线（`border_subtle`）→ 最右上角紧贴窗口边缘的 `138×52px` Windows 11 窗口控制框（`46px` 最小化 `—`、`46px` 最大化/还原 `☐`/`❐`、`46px` 关闭 `✕`），分别绑定 `WindowControlArea::Min / Max / Close`，悬停最大化按钮自动支持 Windows 11 Snap Layouts。
 
 ---
 
-## 5. 窗口外壳与核心页面布局
+## 5. 核心控件原语与页面布局
 
-### 5.1 跨平台主窗口外壳（`1220×780`）
-- **顶栏（`42px`，`bg_sidebar`）**：
-  - 左侧留白按平台自适应：macOS `pl(80px)` 避让透明标题栏红绿灯（`point(14, 15)`）；Windows / Linux 采用原生标题栏，顶栏左留白 `pl(16px)`。
-  - 左侧内容：`24×24` 品牌标识 + `VoxDock` + 引擎状态/当前模型胶囊；右侧：`globe.svg` 双语切换 + `sun/moon.svg` 主题切换。
-- **左侧图标轨（`60px`，`bg_sidebar`）**：顶部 3 个 `40×40` 圆角图标钮 + 底部 1 个设置图标钮。
-- **主画布（`bg_canvas`，`rounded(14px)`）**：右/底 `12px` 外边距，内容区内边距 `px(28px) pt(22px) pb(28px)`，卡片间距 `16px`。
+### 5.1 通用控件原语（`components/controls.rs` & `status_pill.rs`）
 
-### 5.2 听写与输入页（`views/dictation/mod.rs`）
-采用全宽流式分层，彻底消除右栏挤压与左下留白：
-1. **3 列等宽 KPI 条**（`语音输入速度`、`预计节省时间`、`累计成文字数`）。
-2. **并排等高双控制卡**（`全局听写快捷键` `flex_1` + `本地精修引擎` `w(340px)`）。
-3. **全宽最新识别结果卡** + **全宽听写历史流**。
+| 控件函数 | 尺寸与圆角 | 视觉特征 | 适用场景 |
+|---|---|---|---|
+| `render_status_pill` | `h(20px)` / `r(6px)` | 浅语义底 + `5.5px` 圆点 + 语义文字 | 已下载、运行中、已授权、待授权、延时标签 |
+| `render_secondary_button` | `h(28px)` / `r(8px)` | 白底 `bg_surface` + `1px` `border_default` + `shadow_sm()` + 可选图标 | 下载模型、设为默认、重新检测、在访达中显示、前往授权、复制 |
+| `render_active_indicator` | `h(28px)` / `r(8px)` | 浅蓝底 `badge_accent_bg` + `accent_border` + `✓` + 蓝字 | 当前使用（不可再点的主选中态） |
+| `render_native_switch` | `34×20px` 胶囊 + `16px` 滑块 | 开启 `accent_fill` / 关闭 `switch_track_off` + 纯白滑块 | AI 纠错排版、自动上屏、显示悬浮球 |
+
+### 5.2 核心页面与 4 步可跳过新手引导
+- **听写与输入页（`views/dictation/mod.rs`）**：3 列 Shortcuts 风格多彩圆角 KPI 瓦片 → 并排等高双控制卡（全局热键卡 `flex_1` + 本地精修引擎卡 `340px`）→ 全宽最新识别结果卡 → 全宽听写历史流。
+- **模型中心页（`views/models/{mod,model_hub}.rs`）**：顶部精简运行态摘要栏（唯一实心蓝主按钮 `预热当前 ASR`）→ 语音识别模型组卡 & 自定义润色微调模型组卡（标题栏右侧为原生 Switch，无冗余状态胶囊；行内按「当前使用 / 下载模型 / 设为默认」三态互斥呈现，下载中展示行内进度条）。
+- **系统设置页（`views/settings/mod.rs`）**：系统权限检查卡片（白底次级按钮：`在访达中显示应用`、`重新检测`、`前往授权`）→ 运行时设置卡片（原生 Switch：`显示悬浮球`）→ 新手引导入口卡片。
+- **4 步可跳过新手引导（`views/onboarding/{mod,steps_intro,steps_setup}.rs`）**：居中模态卡（`backdrop` 遮罩），覆盖 **欢迎 → 拖动授权引导（支持一键打开访达与系统设置并 1 秒实时轮询权限状态）→ 模型下载与选择 → 快捷键上手**，任意步骤均可点击「跳过引导」，完成后写入 `onboarding_completed`，且可随时从侧边栏或系统设置重新唤起。
 
 ---
 
@@ -121,6 +158,6 @@
 
 ## 7. 双语与视觉验收要求
 
-- 所有可见文案走 `vox-i18n`（`zh-CN` / `en-US` 100% 键对齐，单测强制校验）。
-- 每次 UI 改动须在 Light / Dark 双主题下检查圆角边缘、卡片对齐与长文本换行。
-- 快捷键保持跨平台一致：`⌘/Ctrl+1..4` 切换页面、`⌘/Ctrl+,` 打开设置、`Esc` 取消当前听写。
+- 所有可见文案走 `vox-i18n`（`zh-CN` / `en-US` 100% 键对齐，单测强制校验），视图层零硬编码色值与可见文案。
+- 每次 UI 改动须在 Light / Dark 双主题下检查圆角边缘、卡片对齐、按钮/徽章层级对比与长文本换行。
+- 快捷键保持跨平台一致：`⌘/Ctrl+1..4` 切换页面、`⌘/Ctrl+,` 打开设置、`Esc` 取消当前听写或关闭引导。

@@ -1,6 +1,8 @@
 pub mod actions;
+pub mod actions_onboarding;
 pub mod actions_v013;
 pub mod actions_v014;
+pub mod app_chrome;
 pub mod app_shell;
 pub mod components;
 pub mod overlay;
@@ -138,7 +140,7 @@ pub fn run_desktop_app() {
         #[cfg(not(target_os = "macos"))]
         let titlebar = Some(TitlebarOptions {
             title: Some("VoxDock".into()),
-            appears_transparent: false,
+            appears_transparent: true,
             traffic_light_position: None,
         });
         let opts = WindowOptions {

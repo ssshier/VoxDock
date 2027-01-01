@@ -10,25 +10,25 @@
 
 - **核心链路**：全局热键 / 悬浮球触发 → `cpal` 16kHz 单声道录音 → 独立子进程 `vox-worker` 执行本地 ASR（TinyASR / Qwen3-ASR）与可选本地微调 LLM 纠错排版（Qwen3 GGUF）→ 剪贴板快照保护并自动粘贴至前台应用。
 - **隐私边界**：零云端推理、零遥测、零账号体系；除用户在模型中心手动触发的权重下载外，运行期不发起任何网络请求。
-- **4 页面极简工作台**：
+- **4 页面极简工作台 + 4 步可跳过新手引导**：
   1. `Dictation`（听写与输入，`⌘/Ctrl+1`）
   2. `Dictionary`（个人词典 / 热词，`⌘/Ctrl+2`）
   3. `Models`（模型中心，`⌘/Ctrl+3`）
-  4. `Settings`（系统设置，`⌘/Ctrl+4` 或 `⌘/Ctrl+,`，底部固定）
+  4. `Settings`（系统设置，`⌘/Ctrl+4` 或 `⌘/Ctrl+,`）
 
 ### Workspace Crate 列表（共 11 个 Crate）
 
 | Crate | 职责 |
 |---|---|
-| `vox-core` | 领域类型、配置结构、状态机、错误类型与 Worker IPC 协议 |
+| `vox-core` | 领域类型、配置结构（含 `onboarding_completed`）、状态机、错误类型与 Worker IPC 协议 |
 | `vox-i18n` | Fluent (`zh-CN` / `en-US`) 双语本地化与键对齐校验 |
 | `vox-store` | SQLite 持久化（听写历史、个人热词表、Schema 迁移） |
-| `vox-audio` | `cpal` 麦克风采集、重采样、能源 VAD 与 WAV 编解码 |
-| `vox-os` | 跨平台系统集成（macOS / Windows 全局热键、剪贴板快照与粘贴、托盘、非抢焦浮层、单实例） |
+| `vox-audio` | `cpal` 麦克风采集、重采样、能量 VAD 与 WAV 编解码 |
+| `vox-os` | 跨平台系统集成（macOS / Windows 全局热键、剪贴板快照与粘贴、托盘、非抢焦浮层、权限拖动引导、单实例） |
 | `vox-models` | 模型清单（`models/manifest.toml`）、硬件后端探测（Metal / CUDA / CPU）与断点续传下载器 |
 | `vox-worker` | 独立推理子进程（NDJSON stdio IPC）：TinyASR、Qwen3-ASR (`0.6B`/`1.7B`)、Candle Qwen3 GGUF 精修 |
 | `vox-engine` | 会话编排、Worker 生命周期监管（Supervisor）与热词替换引擎 |
-| `vox-app` | `gpui-kit` 主窗口、4 页面视图、非抢焦悬浮胶囊与悬浮球 |
+| `vox-app` | `gpui-kit` 主窗口、跨平台 Header（macOS 红绿灯 / Windows 右上控制框）、原生控件库、4 页面视图、新手引导与悬浮层 |
 | `voxdock` | 桌面入口二进制（含 Windows GUI 子系统配置与资源绑定） |
 | `xtask` | 本地质量门禁与跨平台打包脚本（CI、LOC 检查、macOS `.app`/`.dmg`、Windows 便携包） |
 
@@ -39,9 +39,9 @@
 | 文档 | 内容 |
 |---|---|
 | `README.md` | 项目概览、目录结构、快速构建与双平台打包入口 |
-| `docs/PRODUCT.md` | 产品定位、页面结构、交互链路、模型目录与明确非目标 |
-| `docs/ENGINEERING_SPEC.md` | 11-Crate 架构、Worker IPC 隔离、macOS/Windows 平台适配与 CI/打包规范 |
-| `docs/DESIGN_SYSTEM.md` | Tonal Borderless Workbench 设计令牌、布局规范、极简悬浮球/胶囊与图标体系 |
+| `docs/PRODUCT.md` | 产品定位、页面结构、新手引导、交互链路、模型目录与明确非目标 |
+| `docs/ENGINEERING_SPEC.md` | 11-Crate 架构、Worker IPC 隔离、UI 分层、macOS/Windows 平台适配与 CI/打包规范 |
+| `docs/DESIGN_SYSTEM.md` | macOS Tahoe & Windows 11 Fluent 设计令牌、跨平台 Header、控件分层原语与极简悬浮层规范 |
 | `docs/specs/TEMPLATE.md` | 新功能轻量规格模板 |
 
 ---

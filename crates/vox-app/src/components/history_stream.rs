@@ -64,12 +64,40 @@ pub fn render_history_stream(
     if state.history.is_empty() {
         return col.child(
             div()
-                .p(px(20.0))
-                .rounded(px(12.0))
+                .w_full()
+                .py(px(36.0))
+                .px(px(20.0))
+                .rounded(px(18.0))
                 .bg(palette.bg_surface)
-                .text_size(px(typo::META))
-                .text_color(palette.fg_muted)
-                .child(i18n.t("dictation-empty-history")),
+                .border_1()
+                .border_color(palette.border_subtle)
+                .shadow_sm()
+                .flex()
+                .flex_col()
+                .items_center()
+                .gap(px(10.0))
+                .child(
+                    div()
+                        .w(px(44.0))
+                        .h(px(44.0))
+                        .rounded(px(14.0))
+                        .bg(palette.bg_active)
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(
+                            gpui_kit::svg()
+                                .path("voxdock/mark.svg")
+                                .size(px(24.0))
+                                .text_color(palette.accent),
+                        ),
+                )
+                .child(
+                    div()
+                        .text_size(px(typo::META))
+                        .text_color(palette.fg_secondary)
+                        .child(i18n.t("dictation-empty-history")),
+                ),
         );
     }
 
@@ -153,10 +181,13 @@ pub fn render_history_stream(
         col = col.child(
             div()
                 .w_full()
-                .px(px(14.0))
-                .py(px(12.0))
-                .rounded(px(12.0))
+                .px(px(16.0))
+                .py(px(14.0))
+                .rounded(px(16.0))
                 .bg(palette.bg_surface)
+                .border_1()
+                .border_color(palette.border_subtle)
+                .shadow_sm()
                 .hover(|s| s.bg(palette.bg_elevated))
                 .flex()
                 .flex_col()

@@ -1,7 +1,7 @@
 pub mod model_hub;
 
 use crate::app_shell::WorkbenchShell;
-use crate::components::render_status_pill;
+use crate::components::{render_lucide_icon, render_status_pill};
 use crate::state::WorkbenchState;
 use crate::theme::{VoxPalette, typo};
 use gpui_kit::{Context, FontWeight, IntoElement, div, prelude::*, px};
@@ -76,9 +76,13 @@ fn render_runtime_strip(
 
     div()
         .w_full()
-        .p(px(14.0))
-        .rounded(px(12.0))
+        .px(px(18.0))
+        .py(px(14.0))
+        .rounded(px(16.0))
         .bg(palette.bg_surface)
+        .border_1()
+        .border_color(palette.border_subtle)
+        .shadow_sm()
         .flex()
         .flex_wrap()
         .items_center()
@@ -89,7 +93,7 @@ fn render_runtime_strip(
                 .flex()
                 .flex_wrap()
                 .items_center()
-                .gap(px(8.0))
+                .gap(px(10.0))
                 .child(
                     div()
                         .text_size(px(typo::META))
@@ -113,7 +117,8 @@ fn render_runtime_strip(
                 .id("btn-reload-active-asr")
                 .h(px(30.0))
                 .px(px(14.0))
-                .rounded_full()
+                .rounded(px(8.0))
+                .shadow_sm()
                 .flex()
                 .items_center()
                 .gap(px(6.0))
@@ -125,11 +130,7 @@ fn render_runtime_strip(
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.on_reload_active_asr(cx);
                 }))
-                .child(crate::components::render_lucide_icon(
-                    "icons/zap.svg",
-                    13.0,
-                    palette.on_accent,
-                ))
+                .child(render_lucide_icon("icons/zap.svg", 13.0, palette.on_accent))
                 .child(i18n.t("models-btn-preload-both")),
         )
 }

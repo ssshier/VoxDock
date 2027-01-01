@@ -101,6 +101,8 @@ pub struct AppSettings {
     pub llm_weights_dir: Option<String>,
     #[serde(default)]
     pub polish: PolishOptions,
+    #[serde(default)]
+    pub onboarding_completed: bool,
 }
 
 impl AppSettings {
@@ -167,6 +169,7 @@ impl Default for AppSettings {
             active_llm_model: default_llm_model(),
             llm_weights_dir: None,
             polish: PolishOptions::default(),
+            onboarding_completed: false,
         }
     }
 }

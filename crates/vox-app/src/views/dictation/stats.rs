@@ -1,10 +1,11 @@
+use crate::components::render_lucide_icon;
 use crate::state::WorkbenchState;
 use crate::theme::{VoxPalette, typo};
-use gpui_kit::{FontWeight, div, prelude::*, px};
+use gpui_kit::{FontWeight, Hsla, div, prelude::*, px};
 use vox_i18n::I18n;
 
-/// Clean 3-column KPI strip showing speaking speed (WPM), estimated time saved,
-/// and total dictated units.
+/// Shortcuts-inspired vibrant squircle KPI tiles showing speaking speed (WPM),
+/// estimated time saved, and total dictated units.
 pub fn render_app_stats_strip(
     state: &WorkbenchState,
     i18n: &I18n,
@@ -23,54 +24,78 @@ pub fn render_app_stats_strip(
         .w_full()
         .flex()
         .flex_row()
-        .gap(px(12.0))
+        .gap(px(14.0))
         .child(stat_card(
+            "icons/zap.svg",
             i18n.t("app-stat-wpm"),
             wpm_val,
-            palette.accent,
+            palette.card_blue,
             palette,
         ))
         .child(stat_card(
+            "icons/clock.svg",
             i18n.t("app-stat-saved"),
             saved_val,
-            palette.success,
+            palette.card_coral,
             palette,
         ))
         .child(stat_card(
+            "icons/file-text.svg",
             i18n.t("app-stat-words"),
             words_val,
-            palette.fg_primary,
+            palette.card_slate,
             palette,
         ))
 }
 
 fn stat_card(
+    icon_path: &'static str,
     label: String,
     value: String,
-    value_color: gpui_kit::Hsla,
+    bg_color: Hsla,
     palette: VoxPalette,
 ) -> impl IntoElement {
     div()
         .flex_1()
         .min_w_0()
         .p(px(16.0))
-        .rounded(px(12.0))
-        .bg(palette.bg_surface)
+        .rounded(px(18.0))
+        .bg(bg_color)
+        .shadow_sm()
         .flex()
         .flex_col()
-        .gap(px(6.0))
+        .justify_between()
+        .gap(px(14.0))
         .child(
             div()
-                .text_size(px(typo::CAPTION))
-                .text_color(palette.fg_muted)
-                .child(label),
+                .w(px(30.0))
+                .h(px(30.0))
+                .rounded_full()
+                .bg(palette.card_badge_bg)
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(render_lucide_icon(icon_path, 15.0, palette.card_on_color)),
         )
         .child(
             div()
-                .text_size(px(typo::HERO_VALUE))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(value_color)
-                .child(value),
+                .flex()
+                .flex_col()
+                .gap(px(2.0))
+                .child(
+                    div()
+                        .text_size(px(typo::HERO_VALUE))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(palette.card_on_color)
+                        .child(value),
+                )
+                .child(
+                    div()
+                        .text_size(px(typo::CAPTION))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(palette.card_on_color_muted)
+                        .child(label),
+                ),
         )
 }
 

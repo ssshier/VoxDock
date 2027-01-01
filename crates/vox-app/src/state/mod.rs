@@ -40,6 +40,54 @@ impl NavSection {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OnboardingStep {
+    Welcome,
+    Permissions,
+    Models,
+    Ready,
+}
+
+impl OnboardingStep {
+    pub const ALL: [Self; 4] = [Self::Welcome, Self::Permissions, Self::Models, Self::Ready];
+
+    pub const fn index(self) -> usize {
+        match self {
+            Self::Welcome => 0,
+            Self::Permissions => 1,
+            Self::Models => 2,
+            Self::Ready => 3,
+        }
+    }
+
+    pub const fn title_key(self) -> &'static str {
+        match self {
+            Self::Welcome => "onboarding-step-welcome",
+            Self::Permissions => "onboarding-step-permissions",
+            Self::Models => "onboarding-step-models",
+            Self::Ready => "onboarding-step-ready",
+        }
+    }
+
+    pub const fn next(self) -> Option<Self> {
+        match self {
+            Self::Welcome => Some(Self::Permissions),
+            Self::Permissions => Some(Self::Models),
+            Self::Models => Some(Self::Ready),
+            Self::Ready => None,
+        }
+    }
+
+    pub const fn prev(self) -> Option<Self> {
+        match self {
+            Self::Welcome => None,
+            Self::Permissions => Some(Self::Welcome),
+            Self::Models => Some(Self::Permissions),
+            Self::Ready => Some(Self::Models),
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct WorkbenchState {
     pub active_section: NavSection,
@@ -65,6 +113,8 @@ pub struct WorkbenchState {
     pub orb_visible: bool,
     pub last_polish: Option<PolishResult>,
     pub llm_inspection: Option<LlmWeightsInspection>,
+    pub show_onboarding: bool,
+    pub onboarding_step: OnboardingStep,
 }
 
 impl WorkbenchState {
@@ -80,6 +130,7 @@ impl WorkbenchState {
         history: Vec<DictationRecord>,
     ) -> Self {
         let weights_inspection = compute_weights_inspection(&settings, &data_dir);
+        let show_onboarding = !settings.onboarding_completed;
         let mut st = Self {
             active_section: NavSection::Dictation,
             settings,
@@ -104,6 +155,8 @@ impl WorkbenchState {
             orb_visible: false,
             last_polish: None,
             llm_inspection: None,
+            show_onboarding,
+            onboarding_step: OnboardingStep::Welcome,
         };
         st.refresh_llm_inspection();
         st

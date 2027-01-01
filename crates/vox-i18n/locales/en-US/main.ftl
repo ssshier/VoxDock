@@ -236,3 +236,56 @@ voices-qwen3-no-clone-banner = Local folder still contains legacy Qwen3-TTS Cust
 voices-qwen3-no-clone-error = Local Qwen3-TTS weights are legacy CustomVoice and cannot clone voices. Delete the old folder and re-download Qwen3-TTS Base.
 voices-qwen3-no-clone-speak-error = Local Qwen3-TTS weights are legacy CustomVoice and cannot synthesize cloned voices. Delete the old folder and re-download Qwen3-TTS Base.
 voices-base-needs-cloned-banner = Qwen3-TTS Base is a zero-shot voice cloning model without built-in presets. Record a 3–10s sample and create a cloned voice first.
+
+sidebar-section-workspace = Workspace
+sidebar-section-config = Library & Setup
+sidebar-analysis-title = Insights
+sidebar-analysis-unit = Total words
+sidebar-analysis-sub = 100% Offline Local
+
+settings-onboarding-title = Setup Assistant
+settings-onboarding-hint = Re-open the guided walkthrough for drag-to-add permissions, offline models, and shortcuts.
+settings-onboarding-reopen = Open Guide
+
+onboarding-badge = Quick Setup
+onboarding-btn-skip = Skip
+onboarding-btn-prev = Back
+onboarding-btn-next = Continue
+onboarding-btn-start = Get Started
+onboarding-btn-finish = Enter VoxDock
+
+onboarding-step-welcome = Welcome
+onboarding-step-permissions = Permissions
+onboarding-step-models = Models
+onboarding-step-ready = Ready
+
+onboarding-welcome-title = Welcome to VoxDock
+onboarding-welcome-subtitle = Minimal, 100% offline voice input for macOS. Finish setup in a few quick steps, or skip anytime.
+onboarding-feature-offline-title = 100% Local & Private
+onboarding-feature-offline-desc = Speech recognition and AI polish run entirely on-device.
+onboarding-feature-hotkey-title = Global Hotkey & Auto-Paste
+onboarding-feature-hotkey-desc = Press your shortcut in any app and speak to insert text.
+onboarding-feature-polish-title = Smart AI Cleanup
+onboarding-feature-polish-desc = Removes fillers and fixes mixed-language technical terms.
+
+onboarding-perm-title = Grant macOS Permissions
+onboarding-perm-subtitle = Enable these permissions for global hotkeys and auto-paste. Status updates automatically once granted.
+onboarding-perm-request = Grant
+onboarding-perm-drag-title = Drag-to-Add Permission (Quick Tip)
+onboarding-perm-drag-desc = If VoxDock does not appear automatically in System Settings, open both Finder and Privacy Settings, then drag VoxDock.app directly into the list.
+onboarding-perm-drag-source = VoxDock.app
+onboarding-perm-drag-arrow = Drag into list
+onboarding-perm-drag-target = Privacy & Security · Accessibility
+onboarding-perm-btn-open-both = Open Settings & Finder
+onboarding-perm-btn-reveal = Reveal in Finder
+
+onboarding-models-title = Download Offline Models
+onboarding-models-subtitle = Pick a speech model to download now, or skip and configure anytime in Models.
+onboarding-models-skip-hint = Tip: TinyASR is ultra-fast and compact; Qwen3-ASR offers higher accuracy. You can skip this step.
+
+onboarding-ready-title = You're All Set
+onboarding-ready-subtitle = Press your global hotkey in any text field to dictate, or enable the floating orb for one-click recording.
+onboarding-ready-hotkey-label = Global Hotkey
+onboarding-ready-mode-label = Trigger Mode
+onboarding-ready-orb-label = Floating Orb
+onboarding-ready-orb-hint = Click the floating orb on screen to start or stop dictation anytime.

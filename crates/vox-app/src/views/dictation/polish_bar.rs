@@ -1,5 +1,5 @@
 use crate::app_shell::WorkbenchShell;
-use crate::components::render_status_pill;
+use crate::components::{render_native_switch, render_secondary_button, render_status_pill};
 use crate::state::WorkbenchState;
 use crate::theme::{VoxPalette, typo};
 use crate::views::dictation::stats::short_llm_name;
@@ -16,32 +16,13 @@ pub fn render_app_polish_card(
 ) -> impl IntoElement {
     let enabled = state.settings.polish.enabled;
 
-    let master_toggle = div()
-        .id("pl-enabled")
-        .h(px(28.0))
-        .px(px(12.0))
-        .rounded_full()
-        .flex()
-        .items_center()
-        .cursor_pointer()
-        .bg(if enabled {
-            palette.bg_active
-        } else {
-            palette.control_track
-        })
-        .text_size(px(typo::CAPTION))
-        .font_weight(FontWeight::SEMIBOLD)
-        .text_color(if enabled {
-            palette.accent
-        } else {
-            palette.fg_secondary
-        })
-        .on_click(cx.listener(|this, _, _, cx| this.on_toggle_polish_enabled(cx)))
-        .child(if enabled {
-            i18n.t("polish-state-on")
-        } else {
-            i18n.t("polish-state-off")
-        });
+    let master_toggle = render_native_switch(
+        "pl-enabled",
+        enabled,
+        None,
+        palette,
+        cx.listener(|this, _, _, cx| this.on_toggle_polish_enabled(cx)),
+    );
 
     let mut llm_chips = div().flex().flex_wrap().items_center().gap(px(8.0));
     for &id in QUICK_LLM_IDS {
@@ -53,18 +34,24 @@ pub fn render_app_polish_card(
                 .id(chip_id)
                 .h(px(28.0))
                 .px(px(12.0))
-                .rounded_full()
+                .rounded(px(8.0))
+                .border_1()
+                .border_color(if active {
+                    palette.accent_border
+                } else {
+                    palette.border_default
+                })
                 .flex()
                 .items_center()
                 .cursor_pointer()
                 .bg(if active {
-                    palette.bg_active
+                    palette.badge_accent_bg
                 } else {
-                    palette.control_track
+                    palette.bg_surface
                 })
                 .hover(|s| {
                     s.bg(if active {
-                        palette.bg_active
+                        palette.badge_accent_bg
                     } else {
                         palette.bg_elevated
                     })
@@ -73,7 +60,7 @@ pub fn render_app_polish_card(
                 .font_weight(if active {
                     FontWeight::SEMIBOLD
                 } else {
-                    FontWeight::NORMAL
+                    FontWeight::MEDIUM
                 })
                 .text_color(if active {
                     palette.accent
@@ -91,9 +78,12 @@ pub fn render_app_polish_card(
         .w_full()
         .h_full()
         .min_w_0()
-        .p(px(18.0))
-        .rounded(px(12.0))
+        .p(px(20.0))
+        .rounded(px(18.0))
         .bg(palette.bg_surface)
+        .border_1()
+        .border_color(palette.border_subtle)
+        .shadow_sm()
         .flex()
         .flex_col()
         .justify_between()
@@ -152,9 +142,12 @@ pub fn render_polish_diff_card(
         .map(|p| p.raw_text.clone());
 
     let mut card = div()
-        .p(px(16.0))
-        .rounded(px(12.0))
+        .p(px(18.0))
+        .rounded(px(18.0))
         .bg(palette.bg_surface)
+        .border_1()
+        .border_color(palette.border_subtle)
+        .shadow_sm()
         .flex()
         .flex_col()
         .gap(px(10.0))
@@ -182,25 +175,15 @@ pub fn render_polish_diff_card(
                         )
                         .child(render_status_pill(badge, palette.accent, palette)),
                 )
-                .child(
-                    div()
-                        .id("btn-copy-latest")
-                        .h(px(26.0))
-                        .px(px(10.0))
-                        .rounded_full()
-                        .flex()
-                        .items_center()
-                        .cursor_pointer()
-                        .bg(palette.control_track)
-                        .hover(|s| s.bg(palette.bg_elevated))
-                        .text_size(px(typo::CAPTION))
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_color(palette.fg_primary)
-                        .on_click(cx.listener(move |this, _, _, _| {
-                            this.on_copy_text(&copy_text);
-                        }))
-                        .child(i18n.t("dictation-btn-copy")),
-                ),
+                .child(render_secondary_button(
+                    "btn-copy-latest",
+                    i18n.t("dictation-btn-copy"),
+                    None,
+                    palette,
+                    cx.listener(move |this, _, _, _| {
+                        this.on_copy_text(&copy_text);
+                    }),
+                )),
         )
         .child(
             div()
