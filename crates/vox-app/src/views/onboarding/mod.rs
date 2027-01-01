@@ -1,3 +1,4 @@
+mod perm_helper;
 mod steps_intro;
 mod steps_setup;
 

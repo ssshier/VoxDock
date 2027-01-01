@@ -1,5 +1,6 @@
 use crate::{
     PasteSimulator, PermissionInspector, PermissionState, PermissionTarget, PlatformPermissions,
+    PopupDragSession,
 };
 use std::ffi::c_void;
 use std::mem::{size_of, zeroed};
@@ -37,10 +38,27 @@ const SWP_NOMOVE: u32 = 0x0002;
 const SWP_NOZORDER: u32 = 0x0004;
 const SWP_NOACTIVATE: u32 = 0x0010;
 const SWP_FRAMECHANGED: u32 = 0x0020;
+const GA_ROOT: u32 = 2;
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 type Hwnd = *mut c_void;
 type EnumWindowsProc = unsafe extern "system" fn(Hwnd, isize) -> i32;
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct WinPoint {
+    x: i32,
+    y: i32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct WinRect {
+    left: i32,
+    top: i32,
+    right: i32,
+    bottom: i32,
+}
 
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -88,6 +106,11 @@ unsafe extern "system" {
     fn SetForegroundWindow(hwnd: Hwnd) -> i32;
     fn GetWindowLongPtrW(hwnd: Hwnd, n_index: i32) -> isize;
     fn SetWindowLongPtrW(hwnd: Hwnd, n_index: i32, dw_new_long: isize) -> isize;
+    fn GetCapture() -> Hwnd;
+    fn GetCursorPos(lp_point: *mut WinPoint) -> i32;
+    fn GetWindowRect(hwnd: Hwnd, lp_rect: *mut WinRect) -> i32;
+    fn WindowFromPoint(point: WinPoint) -> Hwnd;
+    fn GetAncestor(hwnd: Hwnd, ga_flags: u32) -> Hwnd;
     fn SetWindowPos(
         hwnd: Hwnd,
         hwnd_insert_after: Hwnd,
@@ -328,5 +351,72 @@ pub fn apply_borderless_popup_chrome() {
                 );
             }
         }
+    }
+}
+
+/// Captures the floating popup HWND under mouse capture / cursor and its initial
+/// physical screen coordinates for smooth non-activating dragging on Windows.
+pub fn begin_popup_drag() -> Option<PopupDragSession> {
+    // SAFETY: Win32 cursor, capture, and window-rect queries on our own popup HWND.
+    unsafe {
+        let mut cursor = WinPoint { x: 0, y: 0 };
+        if GetCursorPos(&mut cursor) == 0 {
+            return None;
+        }
+        let mut hwnd = GetCapture();
+        if hwnd.is_null() {
+            hwnd = WindowFromPoint(cursor);
+        }
+        if hwnd.is_null() {
+            return None;
+        }
+        let root = GetAncestor(hwnd, GA_ROOT);
+        if !root.is_null() {
+            hwnd = root;
+        }
+        let mut owner_pid: u32 = 0;
+        GetWindowThreadProcessId(hwnd, &mut owner_pid);
+        if owner_pid != GetCurrentProcessId() || read_window_title(hwnd).starts_with("VoxDock") {
+            return None;
+        }
+        let mut rect = WinRect {
+            left: 0,
+            top: 0,
+            right: 0,
+            bottom: 0,
+        };
+        if GetWindowRect(hwnd, &mut rect) == 0 {
+            return None;
+        }
+        Some(PopupDragSession {
+            hwnd: hwnd as usize,
+            win_x: rect.left,
+            win_y: rect.top,
+            cursor_x: cursor.x,
+            cursor_y: cursor.y,
+        })
+    }
+}
+
+/// Repositions the captured popup HWND based on the live screen cursor delta
+/// without activating or stealing focus from foreground apps.
+pub fn update_popup_drag(session: PopupDragSession) {
+    // SAFETY: Moves our own popup HWND using physical screen coordinates.
+    unsafe {
+        let mut cursor = WinPoint { x: 0, y: 0 };
+        if GetCursorPos(&mut cursor) == 0 {
+            return;
+        }
+        let next_x = session.win_x + (cursor.x - session.cursor_x);
+        let next_y = session.win_y + (cursor.y - session.cursor_y);
+        let _ = SetWindowPos(
+            session.hwnd as Hwnd,
+            zeroed(),
+            next_x,
+            next_y,
+            0,
+            0,
+            SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE,
+        );
     }
 }

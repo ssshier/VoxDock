@@ -229,15 +229,17 @@ fn render_permissions_card(
                         .flex()
                         .items_center()
                         .gap(px(8.0))
-                        .child(render_secondary_button(
-                            "btn-settings-reveal-app",
-                            i18n.t("onboarding-perm-btn-reveal"),
-                            None,
-                            palette,
-                            cx.listener(|this, _, _, cx| {
-                                this.on_reveal_app_in_finder(cx);
-                            }),
-                        ))
+                        .when(cfg!(target_os = "macos"), |el| {
+                            el.child(render_secondary_button(
+                                "btn-settings-reveal-app",
+                                i18n.t("onboarding-perm-btn-reveal"),
+                                None,
+                                palette,
+                                cx.listener(|this, _, _, cx| {
+                                    this.on_reveal_app_in_finder(cx);
+                                }),
+                            ))
+                        })
                         .child(render_secondary_button(
                             "btn-recheck-perms",
                             i18n.t("settings-perm-recheck"),

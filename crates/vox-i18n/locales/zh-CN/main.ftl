@@ -245,7 +245,7 @@ sidebar-analysis-unit = 累计字数
 sidebar-analysis-sub = 纯本地离线运行
 
 settings-onboarding-title = 首次使用引导向导
-settings-onboarding-hint = 重新查看权限拖动授权、离线模型下载与快捷键配置向导。
+settings-onboarding-hint = 重新查看系统权限、离线模型下载与快捷键配置向导。
 settings-onboarding-reopen = 打开引导向导
 
 onboarding-badge = 快速引导
@@ -269,7 +269,7 @@ onboarding-feature-hotkey-desc = 在任意编辑器或聊天框按下快捷键�
 onboarding-feature-polish-title = 轻量 AI 精修排版
 onboarding-feature-polish-desc = 自动去除口水词、修正中英混排术语与标点。
 
-onboarding-perm-title = 开启 macOS 系统权限
+onboarding-perm-title = 开启系统权限
 onboarding-perm-subtitle = 授予以下权限后，即可在任意应用使用全局热键与自动上屏；授权后状态会自动变绿。
 onboarding-perm-request = 请求授权
 onboarding-perm-drag-title = 拖动添加权限（推荐快捷方式）
@@ -279,6 +279,9 @@ onboarding-perm-drag-arrow = 拖入右侧列表
 onboarding-perm-drag-target = 隐私与安全性 · 辅助功能
 onboarding-perm-btn-open-both = 一键打开设置与访达
 onboarding-perm-btn-reveal = 在访达中显示应用
+onboarding-perm-win-title = 权限说明
+onboarding-perm-win-desc = 当前平台无需额外授予辅助功能或输入监控权限，只需在系统「隐私和安全性 → 麦克风」中允许桌面应用访问麦克风即可正常使用。
+onboarding-perm-win-open-mic = 打开麦克风设置
 
 onboarding-models-title = 下载离线语音模型
 onboarding-models-subtitle = 选择一套本地语音识别模型立即下载，或直接跳过稍后在“模型中心”配置。

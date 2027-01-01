@@ -245,7 +245,7 @@ sidebar-analysis-unit = Total words
 sidebar-analysis-sub = 100% Offline Local
 
 settings-onboarding-title = Setup Assistant
-settings-onboarding-hint = Re-open the guided walkthrough for drag-to-add permissions, offline models, and shortcuts.
+settings-onboarding-hint = Re-open the guided walkthrough for system permissions, offline models, and shortcuts.
 settings-onboarding-reopen = Open Guide
 
 onboarding-badge = Quick Setup
@@ -269,7 +269,7 @@ onboarding-feature-hotkey-desc = Press your shortcut in any app and speak to ins
 onboarding-feature-polish-title = Smart AI Cleanup
 onboarding-feature-polish-desc = Removes fillers and fixes mixed-language technical terms.
 
-onboarding-perm-title = Grant macOS Permissions
+onboarding-perm-title = Grant System Permissions
 onboarding-perm-subtitle = Enable these permissions for global hotkeys and auto-paste. Status updates automatically once granted.
 onboarding-perm-request = Grant
 onboarding-perm-drag-title = Drag-to-Add Permission (Quick Tip)
@@ -279,6 +279,9 @@ onboarding-perm-drag-arrow = Drag into list
 onboarding-perm-drag-target = Privacy & Security · Accessibility
 onboarding-perm-btn-open-both = Open Settings & Finder
 onboarding-perm-btn-reveal = Reveal in Finder
+onboarding-perm-win-title = Permission Notes
+onboarding-perm-win-desc = Global hotkeys and auto-paste work out of the box on this platform. Simply ensure desktop apps are allowed to access your microphone in System Privacy Settings.
+onboarding-perm-win-open-mic = Open Microphone Settings
 
 onboarding-models-title = Download Offline Models
 onboarding-models-subtitle = Pick a speech model to download now, or skip and configure anytime in Models.

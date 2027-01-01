@@ -191,6 +191,47 @@ pub fn resign_popup_key_focus() {
     }
 }
 
+/// Active native drag session for floating popup windows on platforms where
+/// `gpui::Window::start_window_move` is not implemented (Windows).
+#[derive(Debug, Clone, Copy)]
+pub struct PopupDragSession {
+    #[cfg(target_os = "windows")]
+    pub(crate) hwnd: usize,
+    #[cfg(target_os = "windows")]
+    pub(crate) win_x: i32,
+    #[cfg(target_os = "windows")]
+    pub(crate) win_y: i32,
+    #[cfg(target_os = "windows")]
+    pub(crate) cursor_x: i32,
+    #[cfg(target_os = "windows")]
+    pub(crate) cursor_y: i32,
+}
+
+/// Captures the floating popup window handle and screen cursor origin on mouse-down.
+pub fn begin_popup_drag() -> Option<PopupDragSession> {
+    #[cfg(target_os = "windows")]
+    {
+        windows::begin_popup_drag()
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        None
+    }
+}
+
+/// Moves the captured floating popup window to track the live screen cursor
+/// without stealing focus (`SWP_NOACTIVATE`).
+pub fn update_popup_drag(session: PopupDragSession) {
+    #[cfg(target_os = "windows")]
+    {
+        windows::update_popup_drag(session);
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = session;
+    }
+}
+
 /// Hides the main desktop window to the menu bar/tray without terminating background services.
 pub fn hide_main_window() {
     #[cfg(target_os = "macos")]

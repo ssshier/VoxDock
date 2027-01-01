@@ -26,6 +26,7 @@ pub struct FloatingOrbWindow {
     snapshot: OrbSnapshot,
     trigger_flag: Arc<AtomicBool>,
     drag_origin: Option<Point<Pixels>>,
+    popup_drag: Option<vox_os::PopupDragSession>,
     did_drag: bool,
     smoothed_bars: [f32; ORB_BARS],
     smoothed_energy: f32,
@@ -39,6 +40,7 @@ impl FloatingOrbWindow {
             snapshot,
             trigger_flag,
             drag_origin: None,
+            popup_drag: None,
             did_drag: false,
             smoothed_bars: [0.22; ORB_BARS],
             smoothed_energy: 0.0,
@@ -92,6 +94,7 @@ impl FloatingOrbWindow {
         _cx: &mut Context<Self>,
     ) {
         self.drag_origin = Some(event.position);
+        self.popup_drag = vox_os::begin_popup_drag();
         self.did_drag = false;
         vox_os::resign_popup_key_focus();
     }
@@ -104,6 +107,13 @@ impl FloatingOrbWindow {
     ) {
         if event.pressed_button != Some(MouseButton::Left) {
             self.drag_origin = None;
+            self.popup_drag = None;
+            return;
+        }
+        if self.did_drag {
+            if let Some(session) = self.popup_drag {
+                vox_os::update_popup_drag(session);
+            }
             return;
         }
         if let Some(origin) = self.drag_origin {
@@ -112,7 +122,11 @@ impl FloatingOrbWindow {
             if dx * dx + dy * dy >= ORB_DRAG_THRESHOLD_SQ {
                 self.drag_origin = None;
                 self.did_drag = true;
-                window.start_window_move();
+                if let Some(session) = self.popup_drag {
+                    vox_os::update_popup_drag(session);
+                } else {
+                    window.start_window_move();
+                }
             }
         }
     }
@@ -123,6 +137,7 @@ impl FloatingOrbWindow {
         _window: &mut Window,
         _cx: &mut Context<Self>,
     ) {
+        self.popup_drag = None;
         let should_trigger = self.drag_origin.take().is_some() && !self.did_drag;
         self.did_drag = false;
         vox_os::resign_popup_key_focus();
