@@ -295,17 +295,8 @@ fn looks_hallucinated(raw: &str, out: &str, self_correction: bool, remove_filler
     };
     let has_correction = self_correction
         && [
-            "不对",
-            "说错了",
-            "口误",
-            "重新说",
-            "改成",
-            "改到",
-            "换成",
-            "不是",
-            "actually no",
-            "scratch that",
-            "i mean",
+            "不对", "说错了", "口误", "重新说", "改成", "改到", "换成", "改用", "不是",
+            "actually no", "scratch that", "i mean",
         ]
         .iter()
         .any(|m| lower_raw.contains(m));
@@ -320,10 +311,15 @@ fn looks_hallucinated(raw: &str, out: &str, self_correction: bool, remove_filler
         return true;
     }
 
-    // Preserve ASCII technical words and numeric tokens unless self-correction is active.
+    // Preserve numeric tokens strictly and existing ASCII terms (sub-multiset / merged form)
+    // unless self-correction is active, while permitting new alphabetic CS transliterations.
     if !has_correction {
-        let raw_ascii = extract_ascii_tokens(&lower_raw);
-        if !raw_ascii.is_empty() && raw_ascii != extract_ascii_tokens(&lower_out) {
+        let raw_nums = extract_tokens(&lower_raw, true);
+        if !raw_nums.is_empty() && raw_nums != extract_tokens(&lower_out, true) {
+            return true;
+        }
+        let raw_ascii = extract_tokens(&lower_raw, false);
+        if !raw_ascii.is_empty() && !preserves_ascii_tokens(&raw_ascii, &lower_out) {
             return true;
         }
     }
@@ -333,11 +329,29 @@ fn looks_hallucinated(raw: &str, out: &str, self_correction: bool, remove_filler
     raw_cjk >= 4 && out_cjk == 0
 }
 
-fn extract_ascii_tokens(text: &str) -> Vec<String> {
+fn preserves_ascii_tokens(raw_ascii: &[String], lower_out: &str) -> bool {
+    let mut remaining = extract_tokens(lower_out, false);
+    let compact: String = lower_out.chars().filter(|c| c.is_ascii_alphanumeric()).collect();
+    for tok in raw_ascii {
+        if let Ok(idx) = remaining.binary_search(tok) {
+            remaining.remove(idx);
+        } else if !compact.contains(tok.as_str()) {
+            return false;
+        }
+    }
+    true
+}
+
+fn extract_tokens(text: &str, digits_only: bool) -> Vec<String> {
     let mut tokens = Vec::new();
     let mut cur = String::new();
     for ch in text.chars() {
-        if ch.is_ascii_alphanumeric() || ch == '_' || (ch == '.' && !cur.is_empty()) {
+        let keep = if digits_only {
+            ch.is_ascii_digit() || (ch == '.' && !cur.is_empty())
+        } else {
+            ch.is_ascii_alphanumeric() || ch == '_' || (ch == '.' && !cur.is_empty())
+        };
+        if keep {
             cur.push(ch);
         } else if !cur.is_empty() {
             let trimmed = cur.trim_end_matches('.');
@@ -461,14 +475,21 @@ mod tests {
     }
 
     #[test]
+    fn guardrail_allows_cs_transliteration_while_blocking_hallucinations() {
+        let docker = make_req("帮我把多克容器的端口从8080映射到3000", VoiceWorkflowMode::Dictate, None);
+        let (out, fb) = finalize_llm_output(&docker, "帮我把 Docker 容器的端口从 8080 映射到 3000。");
+        assert!(!fb && out == "帮我把 Docker 容器的端口从 8080 映射到 3000。");
+        assert!(finalize_llm_output(&docker, "帮我把 Docker 容器的端口从 8443 映射到 3000。").1);
+
+        let py = make_req("帮我用派森写个脚本把罗拉权重合并导出成GGUF", VoiceWorkflowMode::Dictate, None);
+        let (py_out, py_fb) = finalize_llm_output(&py, "帮我用 Python 写个脚本把 LoRA 权重合并导出成 GGUF。");
+        assert!(!py_fb && py_out == "帮我用 Python 写个脚本把 LoRA 权重合并导出成 GGUF。");
+        assert!(finalize_llm_output(&py, "帮我用 Python 写个脚本把 LoRA 权重合并导出成 ONNX。").1);
+    }
+
+    #[test]
     fn strips_unclosed_think_blocks_and_echoed_tags() {
-        assert_eq!(
-            strip_think_blocks("<think>still thinking without end"),
-            ""
-        );
-        assert_eq!(
-            strip_think_blocks("<transcript>今天下午三点开会。</transcript>"),
-            "今天下午三点开会。"
-        );
+        assert_eq!(strip_think_blocks("<think>still thinking without end"), "");
+        assert_eq!(strip_think_blocks("<transcript>今天下午三点开会。</transcript>"), "今天下午三点开会。");
     }
 }
