@@ -9,6 +9,7 @@ const APP_NAME: &str = "VoxDock";
 pub struct WinBundleOptions {
     pub cuda: bool,
     pub zip: bool,
+    pub installer: bool,
 }
 
 impl WinBundleOptions {
@@ -18,8 +19,9 @@ impl WinBundleOptions {
             match arg.as_str() {
                 "--cuda" => opts.cuda = true,
                 "--zip" => opts.zip = true,
+                "--installer" => opts.installer = true,
                 other => bail!(
-                    "Unknown flag for bundle-windows: '{other}'. Supported: --cuda, --zip"
+                    "Unknown flag for bundle-windows: '{other}'. Supported: --cuda, --zip, --installer"
                 ),
             }
         }
@@ -28,7 +30,8 @@ impl WinBundleOptions {
 }
 
 /// Builds the Windows Release portable bundle (`voxdock.exe` + `vox-worker.exe`)
-/// under `dist/VoxDock-<ver>-windows-<arch>/` and optionally packages a `.zip` archive.
+/// under `dist/VoxDock-<ver>-windows-<arch>/` and optionally packages a `.zip` archive
+/// and/or an Inno Setup 6 installer (`dist/VoxDock-<ver>-windows-<arch>[-cuda]-setup.exe`).
 pub fn run(root: &Path, opts: &WinBundleOptions) -> Result<()> {
     if !cfg!(target_os = "windows") {
         bail!("`cargo xtask bundle-windows` must be run on Windows");
@@ -51,9 +54,10 @@ pub fn run(root: &Path, opts: &WinBundleOptions) -> Result<()> {
 
     let version = read_workspace_version(root)?;
     let arch = windows_arch_label(std::env::consts::ARCH);
+    let suffix = installer_suffix(opts.cuda);
     let release_dir = root.join("target").join("release");
     let dist_dir = root.join("dist");
-    let bundle_name = format!("{APP_NAME}-{version}-windows-{arch}");
+    let bundle_name = format!("{APP_NAME}-{version}-windows-{arch}{suffix}");
     let bundle_dir = dist_dir.join(&bundle_name);
 
     if bundle_dir.exists() {
@@ -68,6 +72,12 @@ pub fn run(root: &Path, opts: &WinBundleOptions) -> Result<()> {
         .with_context(|| format!("failed to copy {}", app_bin.display()))?;
     fs::copy(&worker_bin, bundle_dir.join("vox-worker.exe"))
         .with_context(|| format!("failed to copy {}", worker_bin.display()))?;
+
+    let icon_src = root.join("assets").join("icons").join("voxdock.ico");
+    if icon_src.is_file() {
+        fs::copy(&icon_src, bundle_dir.join("voxdock.ico"))
+            .with_context(|| format!("failed to copy {}", icon_src.display()))?;
+    }
 
     let readme = format!(
         "VoxDock v{version} (Windows {arch})\r\n\
@@ -98,7 +108,110 @@ pub fn run(root: &Path, opts: &WinBundleOptions) -> Result<()> {
         println!("Created Windows ZIP archive: {}", zip_path.display());
     }
 
+    if opts.installer {
+        let setup_path = build_inno_installer(
+            root,
+            &dist_dir,
+            &app_bin,
+            &worker_bin,
+            &version,
+            arch,
+            suffix,
+        )?;
+        println!("Created Windows installer:   {}", setup_path.display());
+    }
+
     Ok(())
+}
+
+fn build_inno_installer(
+    root: &Path,
+    dist_dir: &Path,
+    app_bin: &Path,
+    worker_bin: &Path,
+    version: &str,
+    arch: &str,
+    suffix: &str,
+) -> Result<PathBuf> {
+    let iss_script = root.join("scripts").join("windows-installer.iss");
+    if !iss_script.is_file() {
+        bail!("Inno Setup script not found at {}", iss_script.display());
+    }
+    let iscc = find_iscc_executable()?;
+    let ver_arg = format!("/DAppVersion={version}");
+    let arch_arg = format!("/DAppArch={arch}");
+    let suffix_arg = format!("/DInstallerSuffix={suffix}");
+    let app_arg = format!("/DAppExe={}", app_bin.display());
+    let worker_arg = format!("/DWorkerExe={}", worker_bin.display());
+    let out_arg = format!("/DOutputDir={}", dist_dir.display());
+    let iss_arg = iss_script.to_string_lossy().to_string();
+
+    run_cmd(
+        root,
+        iscc.to_string_lossy().as_ref(),
+        &[
+            &ver_arg,
+            &arch_arg,
+            &suffix_arg,
+            &app_arg,
+            &worker_arg,
+            &out_arg,
+            &iss_arg,
+        ],
+    )?;
+
+    let setup_path = dist_dir.join(installer_filename(version, arch, suffix));
+    if !setup_path.is_file() {
+        bail!(
+            "ISCC succeeded but expected installer was not found at {}",
+            setup_path.display()
+        );
+    }
+    Ok(setup_path)
+}
+
+fn find_iscc_executable() -> Result<PathBuf> {
+    if let Ok(explicit) = std::env::var("ISCC_PATH") {
+        let p = PathBuf::from(explicit.trim());
+        if p.is_file() {
+            return Ok(p);
+        }
+    }
+    if let Ok(out) = Command::new("where").arg("ISCC.exe").output()
+        && out.status.success()
+        && let Some(first) = String::from_utf8_lossy(&out.stdout)
+            .lines()
+            .map(str::trim)
+            .find(|l| !l.is_empty())
+    {
+        return Ok(PathBuf::from(first));
+    }
+
+    let mut candidates = Vec::new();
+    for env_key in ["ProgramFiles(x86)", "ProgramFiles"] {
+        if let Ok(base) = std::env::var(env_key) {
+            candidates.push(PathBuf::from(base).join("Inno Setup 6").join("ISCC.exe"));
+        }
+    }
+    if let Ok(local_app) = std::env::var("LOCALAPPDATA") {
+        candidates.push(
+            PathBuf::from(local_app)
+                .join("Programs")
+                .join("Inno Setup 6")
+                .join("ISCC.exe"),
+        );
+    }
+
+    for candidate in candidates {
+        if candidate.is_file() {
+            return Ok(candidate);
+        }
+    }
+    bail!(
+        "Inno Setup 6 (ISCC.exe) is required for `--installer`. \
+         Install it via `winget install JRSoftware.InnoSetup` or `choco install innosetup`, \
+         or set ISCC_PATH / put ISCC.exe on PATH."
+    )
 }
 
 fn windows_arch_label(arch: &str) -> &str {
@@ -107,6 +220,14 @@ fn windows_arch_label(arch: &str) -> &str {
         "aarch64" => "arm64",
         other => other,
     }
+}
+
+fn installer_suffix(cuda: bool) -> &'static str {
+    if cuda { "-cuda" } else { "" }
+}
+
+fn installer_filename(version: &str, arch: &str, suffix: &str) -> String {
+    format!("{APP_NAME}-{version}-windows-{arch}{suffix}-setup.exe")
 }
 
 fn run_cmd(cwd: &Path, program: &str, args: &[&str]) -> Result<()> {
@@ -138,16 +259,29 @@ mod tests {
 
     #[test]
     fn parses_bundle_windows_flags() {
-        let args = vec!["--cuda".to_string(), "--zip".to_string()];
+        let args = vec![
+            "--cuda".to_string(),
+            "--zip".to_string(),
+            "--installer".to_string(),
+        ];
         let opts = WinBundleOptions::parse(&args).unwrap();
         assert!(opts.cuda);
         assert!(opts.zip);
+        assert!(opts.installer);
         assert!(WinBundleOptions::parse(&["--bad".to_string()]).is_err());
     }
 
     #[test]
-    fn maps_windows_arch_labels() {
+    fn maps_windows_arch_labels_and_installer_names() {
         assert_eq!(windows_arch_label("x86_64"), "x64");
         assert_eq!(windows_arch_label("aarch64"), "arm64");
+        assert_eq!(
+            installer_filename("0.1.0", "x64", installer_suffix(false)),
+            "VoxDock-0.1.0-windows-x64-setup.exe"
+        );
+        assert_eq!(
+            installer_filename("0.1.0", "x64", installer_suffix(true)),
+            "VoxDock-0.1.0-windows-x64-cuda-setup.exe"
+        );
     }
 }

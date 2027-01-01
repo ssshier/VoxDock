@@ -57,6 +57,9 @@ cargo xtask ci
 # （自动检测钥匙串中的 "VoxDock Local" 证书签名，以保持麦克风/辅助功能/输入监控权限跨构建不失效；未找到时回退 ad-hoc）
 cargo xtask bundle-macos --install
 
+# 一键构建 dist/VoxDock.app + dist/VoxDock-<ver>-macos-arm64.dmg + .zip + SHA256SUMS
+./scripts/build-macos.sh
+
 # 仅生成 dist/VoxDock.app / 显式 ad-hoc 签名 / 生成 .dmg / 指定签名证书
 cargo xtask bundle-macos
 cargo xtask bundle-macos --adhoc
@@ -64,13 +67,16 @@ cargo xtask bundle-macos --dmg
 cargo xtask bundle-macos --identity "VoxDock Local"
 ```
 
-**Windows（x64）**：
-```bash
-# 生成便携分发目录与压缩包（dist/VoxDock-windows/）
-cargo xtask bundle-windows --zip
+**Windows（x64）**（构建安装程序需安装 [Inno Setup 6](https://jrsoftware.org/isinfo.php)，可通过 `winget install JRSoftware.InnoSetup` 安装）：
+```powershell
+# 一键生成 Inno Setup 安装程序（dist/VoxDock-<ver>-windows-x64-setup.exe）与便携 ZIP
+.\scripts\build-windows.ps1
+# 或直接调用 xtask：
+cargo xtask bundle-windows --installer --zip
 
-# 启用 NVIDIA CUDA 加速
-cargo xtask bundle-windows --cuda --zip
+# 启用 NVIDIA CUDA 加速（需安装 CUDA Toolkit 并配置 nvcc）
+.\scripts\build-windows.ps1 -Cuda
+cargo xtask bundle-windows --cuda --installer --zip
 ```
 
 ### 本地模型目录
