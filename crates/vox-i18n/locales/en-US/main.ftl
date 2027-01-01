@@ -261,7 +261,7 @@ onboarding-step-models = Models
 onboarding-step-ready = Ready
 
 onboarding-welcome-title = Welcome to VoxDock
-onboarding-welcome-subtitle = Minimal, 100% offline voice input for macOS. Finish setup in a few quick steps, or skip anytime.
+onboarding-welcome-subtitle = Minimal, 100% offline desktop voice input. Finish setup in a few quick steps, or skip anytime.
 onboarding-feature-offline-title = 100% Local & Private
 onboarding-feature-offline-desc = Speech recognition and AI polish run entirely on-device.
 onboarding-feature-hotkey-title = Global Hotkey & Auto-Paste

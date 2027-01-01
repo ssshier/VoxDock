@@ -14,9 +14,24 @@ const VK_V: u16 = 0x56;
 
 const SW_HIDE: i32 = 0;
 const SW_RESTORE: i32 = 9;
+const GWL_STYLE: i32 = -16;
 const GWL_EXSTYLE: i32 = -20;
+const WS_POPUP: isize = 0x8000_0000_u32 as isize;
+const WS_CAPTION: isize = 0x00C0_0000;
+const WS_SYSMENU: isize = 0x0008_0000;
+const WS_THICKFRAME: isize = 0x0004_0000;
+const WS_MINIMIZEBOX: isize = 0x0002_0000;
+const WS_MAXIMIZEBOX: isize = 0x0001_0000;
+const POPUP_STRIP_STYLE: isize =
+    WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX;
 const WS_EX_TOOLWINDOW: isize = 0x0000_0080;
 const WS_EX_NOACTIVATE: isize = 0x0800_0000;
+const DWMWA_NCRENDERING_POLICY: u32 = 2;
+const DWMNCRP_DISABLED: u32 = 1;
+const DWMWA_WINDOW_CORNER_PREFERENCE: u32 = 33;
+const DWMWCP_DONOTROUND: u32 = 1;
+const DWMWA_BORDER_COLOR: u32 = 34;
+const DWMWA_COLOR_NONE: u32 = 0xFFFF_FFFE;
 const SWP_NOSIZE: u32 = 0x0001;
 const SWP_NOMOVE: u32 = 0x0002;
 const SWP_NOZORDER: u32 = 0x0004;
@@ -68,6 +83,7 @@ unsafe extern "system" {
     fn EnumWindows(lp_enum_func: EnumWindowsProc, l_param: isize) -> i32;
     fn GetWindowThreadProcessId(hwnd: Hwnd, lpdw_process_id: *mut u32) -> u32;
     fn GetWindowTextW(hwnd: Hwnd, lp_string: *mut u16, n_max_count: i32) -> i32;
+    fn IsWindowVisible(hwnd: Hwnd) -> i32;
     fn ShowWindow(hwnd: Hwnd, n_cmd_show: i32) -> i32;
     fn SetForegroundWindow(hwnd: Hwnd) -> i32;
     fn GetWindowLongPtrW(hwnd: Hwnd, n_index: i32) -> isize;
@@ -80,6 +96,16 @@ unsafe extern "system" {
         cx: i32,
         cy: i32,
         u_flags: u32,
+    ) -> i32;
+}
+
+#[link(name = "dwmapi")]
+unsafe extern "system" {
+    fn DwmSetWindowAttribute(
+        hwnd: Hwnd,
+        dw_attribute: u32,
+        pv_attribute: *const c_void,
+        cb_attribute: u32,
     ) -> i32;
 }
 
@@ -244,18 +270,53 @@ pub fn activate_running_process(pid: u32) {
     }
 }
 
-/// Marks untitled overlay popup windows (capsule / floating orb) as non-activating tool windows
-/// so they never appear in the Windows Taskbar or Alt+Tab and never steal focus.
+/// Strips overlapped window frame chrome and marks visible untitled overlay popup windows
+/// (capsule / floating orb) as true borderless `WS_POPUP` non-activating tool windows so
+/// Windows 10/11 DWM does not draw a 1px white top line or rectangular frame around them.
 pub fn apply_borderless_popup_chrome() {
     // SAFETY: `GetCurrentProcessId` has no preconditions.
     let pid = unsafe { GetCurrentProcessId() };
     for hwnd in find_process_windows(pid, false) {
-        // SAFETY: updates extended style flags on our own popup window handles.
+        // SAFETY: only styles our own visible popup window handles.
         unsafe {
+            if IsWindowVisible(hwnd) == 0 {
+                continue;
+            }
+            let style = GetWindowLongPtrW(hwnd, GWL_STYLE);
+            let next_style = (style & !POPUP_STRIP_STYLE) | WS_POPUP;
             let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
-            let next = ex | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
-            if next != ex {
-                let _ = SetWindowLongPtrW(hwnd, GWL_EXSTYLE, next);
+            let next_ex = ex | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
+            let mut changed = false;
+            if next_style != style {
+                let _ = SetWindowLongPtrW(hwnd, GWL_STYLE, next_style);
+                changed = true;
+            }
+            if next_ex != ex {
+                let _ = SetWindowLongPtrW(hwnd, GWL_EXSTYLE, next_ex);
+                changed = true;
+            }
+            let ncrp = DWMNCRP_DISABLED;
+            let _ = DwmSetWindowAttribute(
+                hwnd,
+                DWMWA_NCRENDERING_POLICY,
+                (&ncrp as *const u32).cast(),
+                size_of::<u32>() as u32,
+            );
+            let corner_pref = DWMWCP_DONOTROUND;
+            let _ = DwmSetWindowAttribute(
+                hwnd,
+                DWMWA_WINDOW_CORNER_PREFERENCE,
+                (&corner_pref as *const u32).cast(),
+                size_of::<u32>() as u32,
+            );
+            let border_color = DWMWA_COLOR_NONE;
+            let _ = DwmSetWindowAttribute(
+                hwnd,
+                DWMWA_BORDER_COLOR,
+                (&border_color as *const u32).cast(),
+                size_of::<u32>() as u32,
+            );
+            if changed {
                 let _ = SetWindowPos(
                     hwnd,
                     zeroed(),

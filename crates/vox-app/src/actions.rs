@@ -56,9 +56,15 @@ pub(crate) fn build_tray_labels(i18n: &I18n) -> TrayLabels {
 impl WorkbenchShell {
     pub(crate) fn handle_key_down(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) {
         let key = event.keystroke.key.as_str();
-        if key == "escape" && self.state.is_overlay_active() {
-            self.on_cancel_dictation(cx);
-            return;
+        if key == "escape" {
+            if self.state.show_onboarding {
+                self.on_skip_onboarding(cx);
+                return;
+            }
+            if self.state.is_overlay_active() {
+                self.on_cancel_dictation(cx);
+                return;
+            }
         }
         let primary_mod = event.keystroke.modifiers.platform || event.keystroke.modifiers.control;
         if primary_mod {
@@ -72,6 +78,9 @@ impl WorkbenchShell {
                         vox_os::hide_main_window();
                     })
                     .detach();
+                return;
+            }
+            if self.state.show_onboarding {
                 return;
             }
             let section = match key {

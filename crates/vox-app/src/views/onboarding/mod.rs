@@ -4,7 +4,7 @@ mod steps_setup;
 use crate::app_shell::WorkbenchShell;
 use crate::state::{OnboardingStep, WorkbenchState};
 use crate::theme::{VoxPalette, typo};
-use gpui_kit::{Context, FontWeight, IntoElement, SharedString, div, prelude::*, px};
+use gpui_kit::{Context, FontWeight, IntoElement, MouseButton, SharedString, div, prelude::*, px};
 use vox_i18n::I18n;
 
 /// Native macOS Tahoe floating setup sheet covering Welcome, Drag-to-Add Permissions,
@@ -201,6 +201,10 @@ pub fn render_onboarding_overlay(
         .top_0()
         .left_0()
         .size_full()
+        .occlude()
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
+        .on_scroll(|_, _, cx| cx.stop_propagation())
         .bg(palette.backdrop)
         .flex()
         .items_center()

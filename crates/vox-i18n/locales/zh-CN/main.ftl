@@ -261,7 +261,7 @@ onboarding-step-models = 模型下载
 onboarding-step-ready = 开始使用
 
 onboarding-welcome-title = 欢迎使用 VoxDock
-onboarding-welcome-subtitle = 极简、纯本地离线的 macOS 语音输入工作台。只需几步即可完成权限与模型配置，随时可跳过。
+onboarding-welcome-subtitle = 极简、纯本地离线的桌面语音输入工作台。只需几步即可完成权限与模型配置，随时可跳过。
 onboarding-feature-offline-title = 100% 本地离线
 onboarding-feature-offline-desc = 语音识别与 AI 纠错均在本机完成，隐私零上传。
 onboarding-feature-hotkey-title = 全局热键自动上屏

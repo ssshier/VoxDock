@@ -39,38 +39,40 @@ impl WorkbenchShell {
         #[cfg(target_os = "macos")]
         let sidebar_top = div()
             .w_full()
-            .h(px(48.0))
+            .h(px(52.0))
             .pl(px(78.0))
             .pr(px(14.0))
-            .window_control_area(WindowControlArea::Drag)
             .flex()
             .items_center()
-            .justify_end()
+            .child(
+                div()
+                    .flex_1()
+                    .h_full()
+                    .window_control_area(WindowControlArea::Drag),
+            )
             .child(onboarding_btn);
 
         #[cfg(not(target_os = "macos"))]
         let sidebar_top = div()
             .w_full()
-            .h(px(48.0))
+            .h(px(52.0))
             .px(px(14.0))
-            .window_control_area(WindowControlArea::Drag)
             .flex()
             .items_center()
-            .justify_between()
+            .gap(px(8.0))
             .child(
                 div()
+                    .flex_1()
+                    .h_full()
+                    .window_control_area(WindowControlArea::Drag)
                     .flex()
                     .items_center()
                     .gap(px(8.0))
-                    .child(
-                        gpui_kit::svg()
-                            .path("voxdock/mark.svg")
-                            .size(px(18.0))
-                            .text_color(palette.accent),
-                    )
+                    .child(crate::components::render_brand_mark(palette))
                     .child(
                         div()
                             .text_size(px(typo::UI))
+                            .line_height(px(16.0))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(palette.fg_primary)
                             .child("VoxDock"),
@@ -187,7 +189,7 @@ impl WorkbenchShell {
                 div()
                     .flex_1()
                     .px(px(12.0))
-                    .pt(px(4.0))
+                    .pt(px(0.0))
                     .pb(px(16.0))
                     .flex()
                     .flex_col()
