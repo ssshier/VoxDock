@@ -56,21 +56,23 @@ hf_repo = "Qwen/Qwen3-ASR-1.7B"
 languages = ["zh", "en", "ja", "ko", "yue", "de", "fr", "es"]
 
 [[models]]
-id = "qwen3-0.6b-polish"
-display_name = "Qwen3 0.6B 润色微调 (本地自定义 GGUF)"
+id = "voxdock-polish-qwen3-0.6b"
+display_name = "VoxDock 润色 Qwen3 0.6B (Q6_K · 推荐)"
 engine_family = "qwen3-llm"
 kind = "llm"
-quantization = "int4"
+quantization = "int8"
 min_vram_mb = 768
-disk_size_mb = 450
+disk_size_mb = 472
+hf_repo = "ssshier/VoxDock-Polish-Qwen3-0.6B-GGUF"
 languages = ["zh", "en", "ja", "ko"]
 
 [[models]]
-id = "qwen3-1.7b-polish"
-display_name = "Qwen3 1.7B 润色微调 (本地自定义 GGUF)"
+id = "voxdock-polish-qwen3-1.7b"
+display_name = "VoxDock 润色 Qwen3 1.7B (Q6_K · 高精)"
 engine_family = "qwen3-llm"
 kind = "llm"
-quantization = "int4"
+quantization = "int8"
 min_vram_mb = 1800
-disk_size_mb = 1200
+disk_size_mb = 1352
+hf_repo = "ssshier/VoxDock-Polish-Qwen3-1.7B-GGUF"
 languages = ["zh", "en", "ja", "ko"]

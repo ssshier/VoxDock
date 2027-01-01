@@ -159,7 +159,7 @@ mod tests {
 
         let load_llm = router
             .handle(IpcEnvelope::new(WorkerRequest::LoadModel {
-                model_id: "qwen3-0.6b-polish".into(),
+                model_id: "voxdock-polish-qwen3-0.6b".into(),
                 kind: ModelKind::Llm,
                 backend: ComputeBackend::Cpu,
                 weights_dir: None,

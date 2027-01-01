@@ -86,7 +86,7 @@ mod tests {
         assert_eq!(
             high.recommend_model(&manifest.models, ModelKind::Llm)
                 .map(|m| m.id.as_str()),
-            Some("qwen3-1.7b-polish")
+            Some("voxdock-polish-qwen3-1.7b")
         );
 
         let low = HardwareProfile {
@@ -101,7 +101,7 @@ mod tests {
         assert_eq!(
             low.recommend_model(&manifest.models, ModelKind::Llm)
                 .map(|m| m.id.as_str()),
-            Some("qwen3-0.6b-polish")
+            Some("voxdock-polish-qwen3-0.6b")
         );
     }
 }

@@ -88,8 +88,8 @@ VoxDock 专注解决「跨应用高效语音输入」这一单一核心场景：
 
 | 槽位 ID | 格式 | 估算体积 | 显存估算 | 本地放置目录 |
 |---|---|---:|---:|---|
-| `qwen3-0.6b-polish` | GGUF + `tokenizer.json` | ~450 MB | 768 MB | `~/.VoxDock/models/qwen3-0.6b-polish/` |
-| `qwen3-1.7b-polish` | GGUF + `tokenizer.json` | ~1200 MB | 1800 MB | `~/.VoxDock/models/qwen3-1.7b-polish/` |
+| `voxdock-polish-qwen3-0.6b` | GGUF (`Q6_K`) + `tokenizer.json` | ~472 MB | 768 MB | `~/.VoxDock/models/voxdock-polish-qwen3-0.6b/` |
+| `voxdock-polish-qwen3-1.7b` | GGUF (`Q6_K`) + `tokenizer.json` | ~1352 MB | 1800 MB | `~/.VoxDock/models/voxdock-polish-qwen3-1.7b/` |
 
 > Windows 目录为 `%USERPROFILE%\.VoxDock\models\<id>\`。两个槽位专为自训练微调 GGUF 模型（如 `VoxModel` 产出）设计，放入 `.gguf` 与 `tokenizer.json` 后模型中心自动识别就绪。
 

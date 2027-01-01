@@ -6,7 +6,7 @@ use crate::views::dictation::stats::short_llm_name;
 use gpui_kit::{Context, FontWeight, SharedString, div, prelude::*, px};
 use vox_i18n::I18n;
 
-const QUICK_LLM_IDS: &[&str] = &["qwen3-0.6b-polish", "qwen3-1.7b-polish"];
+const QUICK_LLM_IDS: &[&str] = &["voxdock-polish-qwen3-0.6b", "voxdock-polish-qwen3-1.7b"];
 
 pub fn render_app_polish_card(
     state: &WorkbenchState,

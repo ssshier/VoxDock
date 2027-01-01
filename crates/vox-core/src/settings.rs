@@ -122,8 +122,11 @@ impl AppSettings {
             settings.active_asr_model = default_asr_model();
             settings.asr_weights_dir = None;
         }
-        if settings.active_llm_model != "qwen3-0.6b-polish"
-            && settings.active_llm_model != "qwen3-1.7b-polish"
+        if settings.active_llm_model == "qwen3-1.7b-polish" {
+            settings.active_llm_model = "voxdock-polish-qwen3-1.7b".to_string();
+            settings.llm_weights_dir = None;
+        } else if settings.active_llm_model != "voxdock-polish-qwen3-0.6b"
+            && settings.active_llm_model != "voxdock-polish-qwen3-1.7b"
         {
             settings.active_llm_model = default_llm_model();
             settings.llm_weights_dir = None;
@@ -175,7 +178,7 @@ impl Default for AppSettings {
 }
 
 fn default_llm_model() -> String {
-    "qwen3-0.6b-polish".to_string()
+    "voxdock-polish-qwen3-0.6b".to_string()
 }
 
 fn default_locale() -> String {

@@ -378,7 +378,7 @@ mod tests {
 
     fn make_req(raw: &str, workflow: VoiceWorkflowMode, selected: Option<&str>) -> PolishRequest {
         PolishRequest {
-            model_id: "qwen3-0.6b-polish".into(),
+            model_id: "voxdock-polish-qwen3-0.6b".into(),
             raw_text: raw.into(),
             selected_text: selected.map(str::to_string),
             options: PolishOptions {

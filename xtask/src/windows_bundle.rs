@@ -74,8 +74,8 @@ pub fn run(root: &Path, opts: &WinBundleOptions) -> Result<()> {
          \r\n\
          Run voxdock.exe directly. Keep vox-worker.exe in the same directory.\r\n\
          Custom fine-tuned GGUF polish models go in:\r\n\
-           %USERPROFILE%\\.VoxDock\\models\\qwen3-0.6b-polish\\\r\n\
-           %USERPROFILE%\\.VoxDock\\models\\qwen3-1.7b-polish\\\r\n"
+           %USERPROFILE%\\.VoxDock\\models\\voxdock-polish-qwen3-0.6b\\\r\n\
+           %USERPROFILE%\\.VoxDock\\models\\voxdock-polish-qwen3-1.7b\\\r\n"
     );
     fs::write(bundle_dir.join("README.txt"), readme)?;
     println!("Built Windows portable bundle at {}", bundle_dir.display());

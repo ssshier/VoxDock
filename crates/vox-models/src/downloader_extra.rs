@@ -189,7 +189,7 @@ pub(crate) fn select_preferred_gguf(filenames: &[String]) -> Option<String> {
     if ggufs.is_empty() {
         return None;
     }
-    for pref in ["q4_k_m", "q4_k_s", "q4_0", "q8_0"] {
+    for pref in ["q6_k", "q5_k_m", "q4_k_m", "q4_k_s", "q4_0", "q8_0"] {
         if let Some(found) = ggufs
             .iter()
             .find(|f| f.to_ascii_lowercase().contains(pref))
@@ -198,6 +198,15 @@ pub(crate) fn select_preferred_gguf(filenames: &[String]) -> Option<String> {
         }
     }
     ggufs.first().map(|s| (*s).clone())
+}
+
+pub(crate) fn resolve_tokenizer_repo<'a>(repo: &'a str, siblings: &[String]) -> &'a str {
+    if siblings.iter().any(|f| f == "tokenizer.json") {
+        return repo;
+    }
+    repo.strip_suffix("-GGUF")
+        .or_else(|| repo.strip_suffix("-gguf"))
+        .unwrap_or(repo)
 }
 
 pub(crate) fn download_gguf_llm_model<F>(
@@ -230,11 +239,8 @@ where
 
     let tok_dest = target_dir.join("tokenizer.json");
     if !tok_dest.is_file() {
-        let base_repo = repo
-            .strip_suffix("-GGUF")
-            .or_else(|| repo.strip_suffix("-gguf"))
-            .unwrap_or(repo);
-        let tok_url = hf_resolve_url(base_repo, "tokenizer.json");
+        let tok_repo = resolve_tokenizer_repo(repo, &siblings);
+        let tok_url = hf_resolve_url(tok_repo, "tokenizer.json");
         total_bytes +=
             download_file_resumable(&spec.id, "tokenizer.json", &tok_url, &tok_dest, on_progress)?;
     }
@@ -286,15 +292,24 @@ mod tests {
     }
 
     #[test]
-    fn prefers_q4_k_m_gguf_when_selecting_llm_weights() {
+    fn prefers_q6_k_and_same_repo_tokenizer_when_selecting_llm_weights() {
         let files = vec![
             "README.md".into(),
-            "Qwen3-0.6B-Q8_0.gguf".into(),
-            "Qwen3-0.6B-Q4_K_M.gguf".into(),
+            "tokenizer.json".into(),
+            "voxdock-polish-qwen3-0.6b-Q4_K_M.gguf".into(),
+            "voxdock-polish-qwen3-0.6b-Q6_K.gguf".into(),
         ];
         assert_eq!(
             select_preferred_gguf(&files).as_deref(),
-            Some("Qwen3-0.6B-Q4_K_M.gguf")
+            Some("voxdock-polish-qwen3-0.6b-Q6_K.gguf")
+        );
+        assert_eq!(
+            resolve_tokenizer_repo("ssshier/VoxDock-Polish-Qwen3-0.6B-GGUF", &files),
+            "ssshier/VoxDock-Polish-Qwen3-0.6B-GGUF"
+        );
+        assert_eq!(
+            resolve_tokenizer_repo("Qwen/Qwen3-0.6B-GGUF", &["Qwen3-0.6B-Q4_K_M.gguf".into()]),
+            "Qwen/Qwen3-0.6B"
         );
     }
 }

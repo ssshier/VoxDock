@@ -381,7 +381,7 @@ mod tests {
         );
         let dir = tempfile::tempdir().unwrap();
         assert!(validate_llm_weights_dir(dir.path()).is_err());
-        std::fs::write(dir.path().join("qwen3-0.6b-polish-q4.gguf"), b"stub").unwrap();
+        std::fs::write(dir.path().join("voxdock-polish-qwen3-0.6b-Q6_K.gguf"), b"stub").unwrap();
         std::fs::write(dir.path().join("tokenizer.json"), b"{}").unwrap();
         assert!(validate_llm_weights_dir(dir.path()).is_ok());
     }
@@ -390,10 +390,11 @@ mod tests {
     #[ignore = "requires local GGUF LLM weights via VOXDOCK_TEST_LLM_DIR"]
     fn real_local_llm_gguf_polish_smoke() {
         let dir = std::env::var("VOXDOCK_TEST_LLM_DIR").expect("set VOXDOCK_TEST_LLM_DIR");
-        let backend = LocalLlmBackend::load("qwen3-0.6b-polish", ComputeBackend::Cpu, Some(&dir))
-            .expect("load GGUF LLM");
+        let backend =
+            LocalLlmBackend::load("voxdock-polish-qwen3-0.6b", ComputeBackend::Cpu, Some(&dir))
+                .expect("load GGUF LLM");
         let req = PolishRequest {
-            model_id: "qwen3-0.6b-polish".into(),
+            model_id: "voxdock-polish-qwen3-0.6b".into(),
             raw_text: "嗯那个周三开会不对改到周四下午三点".into(),
             selected_text: None,
             options: PolishOptions::default(),

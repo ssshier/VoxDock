@@ -47,8 +47,8 @@ mod tests {
         assert!(manifest.find("qwen3-asr-1.7b").is_some());
         assert_eq!(manifest.by_kind(ModelKind::Asr).len(), 5);
         assert_eq!(manifest.by_kind(ModelKind::Llm).len(), 2);
-        assert!(manifest.find("qwen3-0.6b-polish").is_some());
-        assert!(manifest.find("qwen3-1.7b-polish").is_some());
+        assert!(manifest.find("voxdock-polish-qwen3-0.6b").is_some());
+        assert!(manifest.find("voxdock-polish-qwen3-1.7b").is_some());
         assert!(manifest.find("rule-based-polisher").is_none());
     }
 }

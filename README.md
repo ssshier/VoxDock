@@ -72,7 +72,7 @@ cargo xtask bundle-windows --cuda --zip
 ```
 
 ### 本地模型目录
-默认数据与模型目录位于 `~/.VoxDock/models/<model_id>/`（Windows 为 `%USERPROFILE%\.VoxDock\models\<model_id>\`）。ASR 模型可在应用内「模型中心」一键下载；自定义微调精修槽位（`qwen3-0.6b-polish` / `qwen3-1.7b-polish`）将 `.gguf` 与 `tokenizer.json` 放入对应目录即可自动识别。
+默认数据与模型目录位于 `~/.VoxDock/models/<model_id>/`（Windows 为 `%USERPROFILE%\.VoxDock\models\<model_id>\`）。ASR 与润色微调模型（`voxdock-polish-qwen3-0.6b` / `voxdock-polish-qwen3-1.7b`）均可在应用内「模型中心」一键从 Hugging Face 下载，也支持手动将 `.gguf` 与 `tokenizer.json` 放入对应目录自动识别。
 
 ---
 
