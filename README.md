@@ -70,9 +70,12 @@ cargo xtask bundle-macos --identity "VoxDock Local"
 **Windows（x64）**（构建安装程序需安装 [Inno Setup 6](https://jrsoftware.org/isinfo.php)，可通过 `winget install JRSoftware.InnoSetup` 安装）：
 ```powershell
 # 一键生成 Inno Setup 安装程序（dist/VoxDock-<ver>-windows-x64-setup.exe）与便携 ZIP
+# 自动检测并随包打入 llama-server.exe 及同目录 DLL（支持 -LlamaDir、VOXDOCK_LLAMA_DIR、assets/llama-server/windows/ 或 PATH）
 .\scripts\build-windows.ps1
+# 指定预编译 llama.cpp（CUDA / Vulkan）目录打包：
+.\scripts\build-windows.ps1 -LlamaDir "C:\tools\llama-cpp"
 # 或直接调用 xtask：
-cargo xtask bundle-windows --installer --zip
+cargo xtask bundle-windows --installer --zip --llama-dir "C:\tools\llama-cpp"
 
 # 启用 NVIDIA CUDA 加速（需安装 CUDA Toolkit 并配置 nvcc）
 .\scripts\build-windows.ps1 -Cuda

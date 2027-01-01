@@ -48,6 +48,10 @@ Name: "autostart"; Description: "Launch VoxDock automatically at sign-in"; Group
 Source: "{#AppExe}"; DestDir: "{app}"; DestName: "voxdock.exe"; Flags: ignoreversion
 Source: "{#WorkerExe}"; DestDir: "{app}"; DestName: "vox-worker.exe"; Flags: ignoreversion
 Source: "..\assets\icons\voxdock.ico"; DestDir: "{app}"; DestName: "voxdock.ico"; Flags: ignoreversion
+#ifdef BundleDir
+Source: "{#BundleDir}\llama-server.exe"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "{#BundleDir}\*.dll"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
+#endif
 
 [Icons]
 Name: "{autoprograms}\VoxDock"; Filename: "{app}\voxdock.exe"; WorkingDir: "{app}"; IconFilename: "{app}\voxdock.ico"; AppUserModelID: "com.voxdock.app"
@@ -72,6 +76,11 @@ begin
       Sleep(400);
   end;
   if Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM vox-worker.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+  begin
+    if ResultCode = 0 then
+      Sleep(300);
+  end;
+  if Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM llama-server.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
   begin
     if ResultCode = 0 then
       Sleep(300);

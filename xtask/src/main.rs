@@ -52,6 +52,6 @@ fn print_usage() {
          \tcargo xtask check                                               Run cargo check across workspace\n\
          \tcargo xtask test                                                Run cargo test across workspace\n\
          \tcargo xtask bundle-macos [--install] [--dmg] [--adhoc] [--identity NAME]  Build/sign macOS Release VoxDock.app & optional DMG\n\
-         \tcargo xtask bundle-windows [--cuda] [--zip] [--installer]        Build Windows Release portable bundle, ZIP & Inno Setup installer"
+         \tcargo xtask bundle-windows [--cuda] [--zip] [--installer] [--llama-dir DIR]  Build Windows bundle, ZIP & Inno Setup installer (auto-bundles llama-server.exe + DLLs)"
     );
 }

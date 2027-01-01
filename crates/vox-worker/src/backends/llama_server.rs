@@ -129,6 +129,12 @@ impl LlamaServerEngine {
     ) -> Result<Self, String> {
         let (endpoint, bind_args) = prepare_endpoint()?;
         let mut cmd = Command::new(bin);
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+            cmd.creation_flags(CREATE_NO_WINDOW);
+        }
         cmd.arg("-m")
             .arg(gguf_path)
             .args(["-c", "1024", "-np", "1", "-ngl", ngl, "--no-ui"])

@@ -2,7 +2,8 @@
 param(
     [switch] $Cuda,
     [switch] $NoZip,
-    [switch] $NoInstaller
+    [switch] $NoInstaller,
+    [string] $LlamaDir = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -19,6 +20,9 @@ try {
     }
     if (-not $NoInstaller) {
         $argsList += '--installer'
+    }
+    if ($LlamaDir) {
+        $argsList += @('--llama-dir', $LlamaDir)
     }
 
     & cargo @argsList

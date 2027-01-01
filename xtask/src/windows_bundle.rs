@@ -10,28 +10,38 @@ pub struct WinBundleOptions {
     pub cuda: bool,
     pub zip: bool,
     pub installer: bool,
+    pub llama_dir: Option<PathBuf>,
 }
 
 impl WinBundleOptions {
     pub fn parse(args: &[String]) -> Result<Self> {
         let mut opts = Self::default();
-        for arg in args {
-            match arg.as_str() {
+        let mut i = 0;
+        while i < args.len() {
+            match args[i].as_str() {
                 "--cuda" => opts.cuda = true,
                 "--zip" => opts.zip = true,
                 "--installer" => opts.installer = true,
+                "--llama-dir" => {
+                    i += 1;
+                    let Some(val) = args.get(i) else {
+                        bail!("--llama-dir requires a directory path containing llama-server.exe");
+                    };
+                    opts.llama_dir = Some(PathBuf::from(val));
+                }
                 other => bail!(
-                    "Unknown flag for bundle-windows: '{other}'. Supported: --cuda, --zip, --installer"
+                    "Unknown flag for bundle-windows: '{other}'. Supported: --cuda, --zip, --installer, --llama-dir <DIR>"
                 ),
             }
+            i += 1;
         }
         Ok(opts)
     }
 }
 
-/// Builds the Windows Release portable bundle (`voxdock.exe` + `vox-worker.exe`)
-/// under `dist/VoxDock-<ver>-windows-<arch>/` and optionally packages a `.zip` archive
-/// and/or an Inno Setup 6 installer (`dist/VoxDock-<ver>-windows-<arch>[-cuda]-setup.exe`).
+/// Builds the Windows Release portable bundle (`voxdock.exe` + `vox-worker.exe` + optional
+/// `llama-server.exe` & sibling DLLs) under `dist/VoxDock-<ver>-windows-<arch>/` and
+/// optionally packages a `.zip` archive and/or an Inno Setup 6 installer.
 pub fn run(root: &Path, opts: &WinBundleOptions) -> Result<()> {
     if !cfg!(target_os = "windows") {
         bail!("`cargo xtask bundle-windows` must be run on Windows");
@@ -79,10 +89,23 @@ pub fn run(root: &Path, opts: &WinBundleOptions) -> Result<()> {
             .with_context(|| format!("failed to copy {}", icon_src.display()))?;
     }
 
+    if let Some(llama_src) = resolve_llama_runtime_dir(root, opts.llama_dir.as_deref())? {
+        let copied = copy_llama_runtime(&llama_src, &bundle_dir)?;
+        println!(
+            "Bundled llama-server runtime ({copied} files) from {}",
+            llama_src.display()
+        );
+    } else {
+        println!(
+            "Note: llama-server.exe not found (pass --llama-dir <DIR>, set VOXDOCK_LLAMA_DIR, \
+             or place llama-server.exe + DLLs under assets/llama-server/windows/)."
+        );
+    }
+
     let readme = format!(
         "VoxDock v{version} (Windows {arch})\r\n\
          \r\n\
-         Run voxdock.exe directly. Keep vox-worker.exe in the same directory.\r\n\
+         Run voxdock.exe directly. Keep vox-worker.exe (and llama-server.exe / DLLs if bundled) in the same directory.\r\n\
          Custom fine-tuned GGUF polish models go in:\r\n\
            %USERPROFILE%\\.VoxDock\\models\\voxdock-polish-qwen3-0.6b\\\r\n\
            %USERPROFILE%\\.VoxDock\\models\\voxdock-polish-qwen3-1.7b\\\r\n"
@@ -112,6 +135,7 @@ pub fn run(root: &Path, opts: &WinBundleOptions) -> Result<()> {
         let setup_path = build_inno_installer(
             root,
             &dist_dir,
+            &bundle_dir,
             &app_bin,
             &worker_bin,
             &version,
@@ -124,9 +148,84 @@ pub fn run(root: &Path, opts: &WinBundleOptions) -> Result<()> {
     Ok(())
 }
 
+fn resolve_llama_runtime_dir(root: &Path, explicit: Option<&Path>) -> Result<Option<PathBuf>> {
+    if let Some(dir) = explicit {
+        if !dir.join("llama-server.exe").is_file() {
+            bail!(
+                "--llama-dir '{}' does not contain llama-server.exe",
+                dir.display()
+            );
+        }
+        return Ok(Some(dir.to_path_buf()));
+    }
+    if let Ok(env_dir) = std::env::var("VOXDOCK_LLAMA_DIR") {
+        let p = PathBuf::from(env_dir.trim());
+        if p.join("llama-server.exe").is_file() {
+            return Ok(Some(p));
+        }
+    }
+    if let Ok(env_bin) = std::env::var("VOXDOCK_LLAMA_SERVER") {
+        let p = PathBuf::from(env_bin.trim());
+        if p.is_file()
+            && let Some(parent) = p.parent()
+        {
+            return Ok(Some(parent.to_path_buf()));
+        }
+    }
+    for rel in [
+        "assets/llama-server/windows",
+        "third_party/llama-server/windows",
+    ] {
+        let p = root.join(rel);
+        if p.join("llama-server.exe").is_file() {
+            return Ok(Some(p));
+        }
+    }
+    if let Ok(out) = Command::new("where").arg("llama-server.exe").output()
+        && out.status.success()
+        && let Some(first) = String::from_utf8_lossy(&out.stdout)
+            .lines()
+            .map(str::trim)
+            .find(|l| !l.is_empty())
+        && let Some(parent) = Path::new(first).parent()
+        && parent.join("llama-server.exe").is_file()
+    {
+        return Ok(Some(parent.to_path_buf()));
+    }
+    Ok(None)
+}
+
+fn copy_llama_runtime(src_dir: &Path, dest_dir: &Path) -> Result<usize> {
+    let mut count = 0;
+    let exe = src_dir.join("llama-server.exe");
+    fs::copy(&exe, dest_dir.join("llama-server.exe"))
+        .with_context(|| format!("failed to copy {}", exe.display()))?;
+    count += 1;
+
+    for entry in fs::read_dir(src_dir)
+        .with_context(|| format!("failed to read llama runtime dir {}", src_dir.display()))?
+    {
+        let entry = entry?;
+        let path = entry.path();
+        if path.is_file()
+            && path
+                .extension()
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("dll"))
+            && let Some(name) = path.file_name()
+        {
+            fs::copy(&path, dest_dir.join(name))
+                .with_context(|| format!("failed to copy {}", path.display()))?;
+            count += 1;
+        }
+    }
+    Ok(count)
+}
+
+#[allow(clippy::too_many_arguments)]
 fn build_inno_installer(
     root: &Path,
     dist_dir: &Path,
+    bundle_dir: &Path,
     app_bin: &Path,
     worker_bin: &Path,
     version: &str,
@@ -141,6 +240,7 @@ fn build_inno_installer(
     let ver_arg = format!("/DAppVersion={version}");
     let arch_arg = format!("/DAppArch={arch}");
     let suffix_arg = format!("/DInstallerSuffix={suffix}");
+    let bundle_arg = format!("/DBundleDir={}", bundle_dir.display());
     let app_arg = format!("/DAppExe={}", app_bin.display());
     let worker_arg = format!("/DWorkerExe={}", worker_bin.display());
     let out_arg = format!("/DOutputDir={}", dist_dir.display());
@@ -153,6 +253,7 @@ fn build_inno_installer(
             &ver_arg,
             &arch_arg,
             &suffix_arg,
+            &bundle_arg,
             &app_arg,
             &worker_arg,
             &out_arg,
@@ -263,12 +364,33 @@ mod tests {
             "--cuda".to_string(),
             "--zip".to_string(),
             "--installer".to_string(),
+            "--llama-dir".to_string(),
+            "C:\\tools\\llama".to_string(),
         ];
         let opts = WinBundleOptions::parse(&args).unwrap();
         assert!(opts.cuda);
         assert!(opts.zip);
         assert!(opts.installer);
+        assert_eq!(opts.llama_dir, Some(PathBuf::from("C:\\tools\\llama")));
         assert!(WinBundleOptions::parse(&["--bad".to_string()]).is_err());
+        assert!(WinBundleOptions::parse(&["--llama-dir".to_string()]).is_err());
+    }
+
+    #[test]
+    fn copies_llama_server_and_sibling_dlls_only() {
+        let src = tempfile::tempdir().unwrap();
+        let dst = tempfile::tempdir().unwrap();
+        fs::write(src.path().join("llama-server.exe"), b"exe").unwrap();
+        fs::write(src.path().join("ggml.dll"), b"dll1").unwrap();
+        fs::write(src.path().join("ggml-cuda.DLL"), b"dll2").unwrap();
+        fs::write(src.path().join("README.md"), b"skip").unwrap();
+
+        let copied = copy_llama_runtime(src.path(), dst.path()).unwrap();
+        assert_eq!(copied, 3);
+        assert!(dst.path().join("llama-server.exe").is_file());
+        assert!(dst.path().join("ggml.dll").is_file());
+        assert!(dst.path().join("ggml-cuda.DLL").is_file());
+        assert!(!dst.path().join("README.md").exists());
     }
 
     #[test]

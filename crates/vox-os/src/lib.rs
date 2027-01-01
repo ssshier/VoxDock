@@ -14,6 +14,9 @@ pub mod macos_onboarding;
 #[cfg(target_os = "windows")]
 pub mod windows;
 
+#[cfg(target_os = "windows")]
+mod windows_popup;
+
 pub use clipboard::ClipboardGuard;
 pub use hotkey::{
     HotkeyEvent, HotkeySlot, HotkeyTrigger, SystemHotkeyManager, format_hotkey_cap, parse_hotkey,
@@ -188,6 +191,10 @@ pub fn resign_popup_key_focus() {
     #[cfg(target_os = "macos")]
     {
         macos::resign_popup_key_focus();
+    }
+    #[cfg(target_os = "windows")]
+    {
+        windows::resign_popup_key_focus();
     }
 }
 
