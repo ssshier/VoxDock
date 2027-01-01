@@ -14,7 +14,7 @@
 - **多本地 ASR 引擎**：
   - **TinyASR（INT4）**：`tinyasr-zh` / `tinyasr-en` / `tinyasr-yue`，极轻量、低内存、毫秒级响应。
   - **Qwen3-ASR（BF16）**：`qwen3-asr-0.6b` / `qwen3-asr-1.7b`，高精度本地语音识别，macOS 支持 Metal 加速，Windows 支持 CUDA / CPU。
-- **可选本地微调 LLM 纠错排版**：支持本地放置自微调的 Qwen3 GGUF（`0.6B` / `1.7B`）+ `tokenizer.json`，执行确定性口语去冗词与标点排版。
+- **可选本地微调 LLM 纠错排版**：内置 Hugging Face 一键下载的自微调 Qwen3 GGUF（`voxdock-polish-qwen3-0.6b` / `1.7b`，`Q6_K`），也支持本地手动放置；优先使用 `llama-server` 独立 sidecar 加速（Metal/CUDA FlashAttention、KV 前缀缓存、N-gram Prompt Lookup），缺失时自动回退至 Candle。
 - **4 页面极简工作台**：听写与输入（`⌘/Ctrl+1`）、个人词典热词（`⌘/Ctrl+2`）、模型中心（`⌘/Ctrl+3`）、系统设置（`⌘/Ctrl+4` / `⌘/Ctrl+,`），支持中英文切换与浅/深色双主题。
 
 ---
@@ -30,12 +30,12 @@ VoxDock/
 │   ├── vox-audio/       # cpal 16kHz 录音、尾音缓冲、能量 VAD 与 WAV 编解码
 │   ├── vox-os/          # macOS / Windows 系统集成（热键、粘贴、托盘、非抢焦浮层、权限引导、单实例）
 │   ├── vox-models/      # 模型清单、硬件加速探测与断点续传下载器
-│   ├── vox-worker/      # 独立推理子进程（TinyASR / Qwen3-ASR / Candle Qwen3 GGUF）
+│   ├── vox-worker/      # 独立推理子进程（TinyASR / Qwen3-ASR / llama-server & Candle Qwen3 GGUF）
 │   ├── vox-engine/      # 会话编排、Worker Supervisor、热词替换与本地路径管理
 │   ├── vox-app/         # gpui-kit 桌面壳层、跨平台 Header、4 页面视图、新手引导与悬浮层
 │   └── voxdock/         # 桌面应用入口二进制
 ├── xtask/               # 本地 CI 门禁、LOC 检查与 macOS / Windows 打包脚本
-├── models/manifest.toml # 内置 5 ASR + 2 自定义精修槽位清单
+├── models/manifest.toml # 内置 5 ASR + 2 润色微调模型清单
 └── docs/                # 产品规格、工程架构、设计规范与功能模板
 ```
 
@@ -53,10 +53,12 @@ cargo xtask ci
 
 **macOS（Apple Silicon）**：
 ```bash
-# 生成 dist/VoxDock.app（自动检测钥匙串中的 "VoxDock Local" 证书，未找到时使用 ad-hoc 签名）
-cargo xtask bundle-macos
+# 生成 dist/VoxDock.app 并直接安装至 /Applications/VoxDock.app
+# （自动检测钥匙串中的 "VoxDock Local" 证书签名，以保持麦克风/辅助功能/输入监控权限跨构建不失效；未找到时回退 ad-hoc）
+cargo xtask bundle-macos --install
 
-# 显式 ad-hoc 签名构建 / 生成 .dmg / 指定签名证书
+# 仅生成 dist/VoxDock.app / 显式 ad-hoc 签名 / 生成 .dmg / 指定签名证书
+cargo xtask bundle-macos
 cargo xtask bundle-macos --adhoc
 cargo xtask bundle-macos --dmg
 cargo xtask bundle-macos --identity "VoxDock Local"
