@@ -1,0 +1,273 @@
+pub mod dictation;
+pub mod models;
+pub mod paths;
+pub mod polish;
+pub mod rules;
+pub mod supervisor;
+
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+use supervisor::WorkerSupervisor;
+use tokio::sync::broadcast;
+use vox_audio::vad::{VadConfig, trim_silence};
+use vox_core::{
+    AppSettings, AsrRequest, AsrResult, ComputeBackend, LevelMeter, ModelKind, PcmBuffer,
+    PolishResult, VoxError, VoxErrorKind, VoxResult, WorkerRequest, WorkerResponse,
+};
+use vox_models::downloader::DownloadProgress;
+use vox_os::{ClipboardBackend, ClipboardGuard, PasteSimulator};
+use vox_store::{DictationRecord, VoxStore};
+
+#[derive(Debug, Clone)]
+pub struct VoxEngineConfig {
+    pub worker_binary: PathBuf,
+    pub data_dir: PathBuf,
+    pub settings: AppSettings,
+}
+
+impl VoxEngineConfig {
+    pub fn from_defaults() -> Self {
+        let data_dir = paths::default_data_dir();
+        let settings_path = paths::settings_file_path(&data_dir);
+        let settings = AppSettings::load_from_file(&settings_path).unwrap_or_default();
+        Self {
+            worker_binary: paths::resolve_worker_binary(),
+            data_dir,
+            settings,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ModelLoadStatus {
+    pub kind: ModelKind,
+    pub model_id: String,
+    pub loaded: bool,
+    pub backend: ComputeBackend,
+    pub weights_dir: Option<String>,
+    pub detail: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub enum EngineEvent {
+    DictationStateChanged(dictation::DictationState),
+    AudioLevel { meter: LevelMeter, elapsed_ms: u64 },
+    DictationCompleted {
+        text: String,
+        elapsed_ms: u64,
+        model_id: String,
+        injected: bool,
+    },
+    DictationError { message: String },
+    ModelStatusChanged(ModelLoadStatus),
+    ModelDownloadProgress(DownloadProgress),
+    ModelDownloadFinished {
+        model_id: String,
+        target_dir: Option<PathBuf>,
+        error: Option<String>,
+    },
+    WorkerRestarted,
+    PolishCompleted {
+        result: PolishResult,
+    },
+}
+
+pub struct VoxEngine {
+    /// Dedicated worker for TinyASR & Local LLM correction.
+    pub(crate) supervisor: WorkerSupervisor,
+    store: Arc<Mutex<VoxStore>>,
+    pub(crate) data_dir: PathBuf,
+    settings: Mutex<AppSettings>,
+    pub(crate) loaded_asr: Mutex<Option<(String, Option<String>)>>,
+    pub(crate) loaded_llm: Mutex<Option<(String, Option<String>)>>,
+    pub(crate) events: broadcast::Sender<EngineEvent>,
+}
+
+impl VoxEngine {
+    pub fn new(config: VoxEngineConfig, store: VoxStore) -> Self {
+        let (events, _) = broadcast::channel(128);
+        Self {
+            supervisor: WorkerSupervisor::new(config.worker_binary),
+            store: Arc::new(Mutex::new(store)),
+            data_dir: config.data_dir,
+            settings: Mutex::new(config.settings),
+            loaded_asr: Mutex::new(None),
+            loaded_llm: Mutex::new(None),
+            events,
+        }
+    }
+
+    pub fn open_default() -> VoxResult<Self> {
+        let config = VoxEngineConfig::from_defaults();
+        let db_path = paths::database_file_path(&config.data_dir);
+        let store = VoxStore::open(&db_path)?;
+        Ok(Self::new(config, store))
+    }
+
+    pub fn subscribe(&self) -> broadcast::Receiver<EngineEvent> {
+        self.events.subscribe()
+    }
+
+    pub(crate) fn emit(&self, event: EngineEvent) {
+        let _ = self.events.send(event);
+    }
+
+    pub fn data_dir(&self) -> &PathBuf {
+        &self.data_dir
+    }
+
+    pub fn settings(&self) -> AppSettings {
+        self.settings
+            .lock()
+            .map(|g| g.clone())
+            .unwrap_or_default()
+    }
+
+    pub fn update_settings(&self, next: AppSettings) -> VoxResult<()> {
+        let settings_path = paths::settings_file_path(&self.data_dir);
+        next.save_to_file(&settings_path)?;
+        if let Ok(mut guard) = self.settings.lock() {
+            *guard = next;
+        }
+        Ok(())
+    }
+
+    pub async fn ping_worker(&self) -> VoxResult<WorkerResponse> {
+        self.supervisor.send(WorkerRequest::Ping).await
+    }
+
+    /// Runs the full offline dictation pipeline with default zero-delay restore (used by tests).
+    pub async fn process_dictation_audio(
+        &self,
+        model_id: &str,
+        raw_16k_audio: PcmBuffer,
+        clipboard: &dyn ClipboardBackend,
+        paster: &dyn PasteSimulator,
+    ) -> VoxResult<AsrResult> {
+        self.process_dictation_audio_with_options(model_id, raw_16k_audio, clipboard, paster, true, 0)
+            .await
+    }
+
+    pub async fn process_dictation_audio_with_options(
+        &self,
+        model_id: &str,
+        raw_16k_audio: PcmBuffer,
+        clipboard: &dyn ClipboardBackend,
+        paster: &dyn PasteSimulator,
+        auto_paste: bool,
+        restore_delay_ms: u64,
+    ) -> VoxResult<AsrResult> {
+        let trimmed = trim_silence(&raw_16k_audio, VadConfig::default());
+        if trimmed.samples.is_empty() {
+            return Ok(AsrResult {
+                text: String::new(),
+                detected_language: None,
+                segments: vec![],
+                elapsed_ms: 0,
+            });
+        }
+
+        let duration_ms = trimmed.duration_ms();
+        let hotwords: Vec<String> = self
+            .list_hotwords()
+            .unwrap_or_default()
+            .into_iter()
+            .map(|h| h.phrase)
+            .collect();
+        let resp = self
+            .supervisor
+            .send(WorkerRequest::Transcribe {
+                request: AsrRequest {
+                    model_id: model_id.to_string(),
+                    language: None,
+                    hotwords,
+                    timestamps: false,
+                },
+                audio: trimmed,
+            })
+            .await?;
+
+        let mut result = match resp {
+            WorkerResponse::Transcribed { result } => result,
+            WorkerResponse::Error { error } => return Err(error),
+            other => {
+                return Err(VoxError::new(
+                    VoxErrorKind::WorkerCrashed,
+                    format!("unexpected worker response: {other:?}"),
+                ));
+            }
+        };
+
+        if !result.text.trim().is_empty() {
+            let cur_settings = self.settings();
+            if cur_settings.polish.enabled {
+                let selected = (cur_settings.polish.workflow
+                    == vox_core::VoiceWorkflowMode::EditSelection)
+                    .then(|| clipboard.read_text().ok().flatten())
+                    .flatten();
+                if let Ok(polished) = self.polish_text(result.text.clone(), selected).await
+                    && !polished.polished_text.trim().is_empty()
+                {
+                    result.text = polished.polished_text;
+                }
+            }
+            let mut injected = false;
+            if auto_paste {
+                let guard = ClipboardGuard::new(clipboard, paster, restore_delay_ms);
+                guard.inject_text(&result.text)?;
+                injected = true;
+            }
+            if let Ok(store) = self.store.lock() {
+                let _ = store.insert_dictation(&result.text, model_id, duration_ms);
+            }
+            self.emit(EngineEvent::DictationCompleted {
+                text: result.text.clone(),
+                elapsed_ms: result.elapsed_ms,
+                model_id: model_id.to_string(),
+                injected,
+            });
+        }
+
+        Ok(result)
+    }
+
+    pub fn list_history(&self, limit: usize) -> VoxResult<Vec<DictationRecord>> {
+        let store = self
+            .store
+            .lock()
+            .map_err(|_| VoxError::new(VoxErrorKind::Io, "store mutex poisoned"))?;
+        store.list_dictation_history(limit)
+    }
+
+    pub fn delete_history(&self, id: &str) -> VoxResult<bool> {
+        let store = self
+            .store
+            .lock()
+            .map_err(|_| VoxError::new(VoxErrorKind::Io, "store mutex poisoned"))?;
+        store.delete_dictation(id)
+    }
+
+    pub fn store(&self) -> &Arc<Mutex<VoxStore>> {
+        &self.store
+    }
+
+    /// Forces termination of the worker process (used for shutdown or crash-recovery tests).
+    pub async fn kill_worker_for_test(&self) {
+        self.clear_loaded_models();
+        self.supervisor.shutdown().await;
+    }
+
+    pub async fn shutdown(&self) {
+        self.clear_loaded_models();
+        self.supervisor.shutdown().await;
+    }
+
+    fn clear_loaded_models(&self) {
+        if let Ok(mut guard) = self.loaded_asr.lock() {
+            *guard = None;
+        }
+        if let Ok(mut guard) = self.loaded_llm.lock() {
+            *guard = None;
+        }
+    }
+}

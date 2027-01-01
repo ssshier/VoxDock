@@ -1,0 +1,61 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/vox-core",
+    "crates/vox-i18n",
+    "crates/vox-store",
+    "crates/vox-audio",
+    "crates/vox-os",
+    "crates/vox-models",
+    "crates/vox-worker",
+    "crates/vox-engine",
+    "crates/vox-app",
+    "crates/voxdock",
+    "xtask",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+
+[workspace.dependencies]
+vox-core = { path = "crates/vox-core" }
+vox-i18n = { path = "crates/vox-i18n" }
+vox-store = { path = "crates/vox-store" }
+vox-audio = { path = "crates/vox-audio" }
+vox-os = { path = "crates/vox-os" }
+vox-models = { path = "crates/vox-models" }
+vox-engine = { path = "crates/vox-engine" }
+vox-app = { path = "crates/vox-app" }
+
+anyhow = "1"
+arboard = "3"
+async-trait = "0.1"
+candle-core = "0.9.2"
+chrono = { version = "0.4", features = ["serde"] }
+cpal = "0.15"
+dirs = "6"
+flate2 = "1"
+fluent-bundle = "0.16"
+global-hotkey = "0.11"
+gpui-kit = "1"
+qwen3-asr = { version = "0.2.2", default-features = false }
+rusqlite = { version = "0.32", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1" }
+sha2 = "0.10"
+tempfile = "3"
+thiserror = "2"
+tinyasr = { git = "https://github.com/dkaraush/tinyasr.git", branch = "main" }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "io-util", "io-std", "process", "net"] }
+toml = "0.8"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+tray-icon = "0.29"
+unic-langid = "0.9"
+ureq = { version = "3.5.0", default-features = false, features = ["rustls", "gzip"] }
+uuid = { version = "1", features = ["v4", "serde"] }
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }

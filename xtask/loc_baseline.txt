@@ -1,0 +1,2 @@
+# VoxDock zero-legacy LOC baseline.
+# This file MUST remain at 0 exemptions. Never add entries here.

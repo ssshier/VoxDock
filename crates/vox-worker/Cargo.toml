@@ -1,0 +1,38 @@
+[package]
+name = "vox-worker"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+default = []
+cuda = ["candle-core/cuda", "candle-transformers/cuda", "qwen3-asr/cuda"]
+
+[dependencies]
+async-trait.workspace = true
+candle-core.workspace = true
+candle-transformers = "0.9.2"
+flate2.workspace = true
+qwen3-asr.workspace = true
+serde_json.workspace = true
+tinyasr.workspace = true
+tokenizers = "0.21.4"
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+ureq.workspace = true
+uuid.workspace = true
+vox-core.workspace = true
+vox-models.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+candle-core = { version = "0.9.2", features = ["metal"] }
+candle-transformers = { version = "0.9.2", features = ["metal"] }
+qwen3-asr = { version = "0.2.2", default-features = false, features = ["metal"] }
+
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

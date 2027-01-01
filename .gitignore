@@ -1,0 +1,11 @@
+/target
+/dist
+**/*.rs.bk
+*.pdb
+.DS_Store
+Thumbs.db
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+/models/weights/
+/.local/

@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="vox-grad" x1="220" y1="260" x2="790" y2="760" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#00D2FF"/>
+      <stop offset="48%" stop-color="#0B8CFF"/>
+      <stop offset="100%" stop-color="#084DF7"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Pure white borderless macOS squircle -->
+  <rect x="88" y="88" width="848" height="848" rx="208" ry="208" fill="#FFFFFF"/>
+
+  <!-- 6-bar waveform with integrated AI sparkle on bar 4 -->
+  <g fill="url(#vox-grad)">
+    <!-- Bar 1 -->
+    <rect x="232" y="432" width="60" height="160" rx="30"/>
+    <!-- Bar 2 -->
+    <rect x="332" y="360" width="60" height="304" rx="30"/>
+    <!-- Bar 3 (tallest) -->
+    <rect x="432" y="268" width="60" height="488" rx="30"/>
+    <!-- Bar 4 (fused 4-point AI sparkle + rounded lower bar) -->
+    <path d="M 562 316
+             C 565 352, 577 368, 610 374
+             C 614 374.7, 614 379.3, 610 380
+             C 576 386, 567 404, 570 426
+             C 571 434, 581 442, 586 449
+             C 590 455, 592 462, 592 470
+             L 592 604
+             A 30 30 0 0 1 532 604
+             L 532 470
+             C 532 462, 534 455, 538 449
+             C 543 442, 553 434, 554 426
+             C 557 404, 548 386, 514 380
+             C 510 379.3, 510 374.7, 514 374
+             C 547 368, 559 352, 562 316 Z"/>
+    <!-- Sparkle accent dot -->
+    <circle cx="599" cy="328" r="11.5"/>
+    <!-- Bar 5 -->
+    <rect x="632" y="340" width="60" height="344" rx="30"/>
+    <!-- Bar 6 -->
+    <rect x="732" y="432" width="60" height="160" rx="30"/>
+  </g>
+</svg>

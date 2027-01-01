@@ -1,0 +1,76 @@
+schema_version = 1
+
+[[models]]
+id = "tinyasr-zh"
+display_name = "TinyASR 中文 (INT4 · Apache-2.0)"
+engine_family = "tinyasr"
+kind = "asr"
+quantization = "int4"
+min_vram_mb = 128
+disk_size_mb = 35
+hf_repo = "TelegramMessenger/TinyASR"
+languages = ["zh"]
+
+[[models]]
+id = "tinyasr-en"
+display_name = "TinyASR 英文/俄/乌 (INT4 · Apache-2.0)"
+engine_family = "tinyasr"
+kind = "asr"
+quantization = "int4"
+min_vram_mb = 128
+disk_size_mb = 32
+hf_repo = "TelegramMessenger/TinyASR"
+languages = ["en"]
+
+[[models]]
+id = "tinyasr-yue"
+display_name = "TinyASR 粤语 (INT4 · Apache-2.0)"
+engine_family = "tinyasr"
+kind = "asr"
+quantization = "int4"
+min_vram_mb = 128
+disk_size_mb = 35
+hf_repo = "TelegramMessenger/TinyASR"
+languages = ["yue"]
+
+[[models]]
+id = "qwen3-asr-0.6b"
+display_name = "Qwen3-ASR 0.6B (Fast)"
+engine_family = "qwen3-asr"
+kind = "asr"
+quantization = "bf16"
+min_vram_mb = 1800
+disk_size_mb = 1800
+hf_repo = "Qwen/Qwen3-ASR-0.6B"
+languages = ["zh", "en", "ja", "ko", "yue"]
+
+[[models]]
+id = "qwen3-asr-1.7b"
+display_name = "Qwen3-ASR 1.7B (Pro)"
+engine_family = "qwen3-asr"
+kind = "asr"
+quantization = "bf16"
+min_vram_mb = 4200
+disk_size_mb = 3800
+hf_repo = "Qwen/Qwen3-ASR-1.7B"
+languages = ["zh", "en", "ja", "ko", "yue", "de", "fr", "es"]
+
+[[models]]
+id = "qwen3-0.6b-polish"
+display_name = "Qwen3 0.6B 润色微调 (本地自定义 GGUF)"
+engine_family = "qwen3-llm"
+kind = "llm"
+quantization = "int4"
+min_vram_mb = 768
+disk_size_mb = 450
+languages = ["zh", "en", "ja", "ko"]
+
+[[models]]
+id = "qwen3-1.7b-polish"
+display_name = "Qwen3 1.7B 润色微调 (本地自定义 GGUF)"
+engine_family = "qwen3-llm"
+kind = "llm"
+quantization = "int4"
+min_vram_mb = 1800
+disk_size_mb = 1200
+languages = ["zh", "en", "ja", "ko"]

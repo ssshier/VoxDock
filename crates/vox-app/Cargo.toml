@@ -1,0 +1,21 @@
+[package]
+name = "vox-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+chrono.workspace = true
+gpui-kit.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+vox-core.workspace = true
+vox-engine.workspace = true
+vox-i18n.workspace = true
+vox-models.workspace = true
+vox-os.workspace = true
+vox-store.workspace = true
+
+[lints]
+workspace = true
