@@ -157,8 +157,26 @@ impl VoxEngine {
         auto_paste: bool,
         restore_delay_ms: u64,
     ) -> VoxResult<AsrResult> {
+        let raw_samples = raw_16k_audio.samples.len();
+        let (peak, rms) = audio_stats(&raw_16k_audio.samples);
         let trimmed = trim_silence(&raw_16k_audio, VadConfig::default());
+        tracing::info!(
+            "dictation audio captured: model={}, raw_samples={}, trimmed_samples={}, peak={:.4}, rms={:.4}",
+            model_id,
+            raw_samples,
+            trimmed.samples.len(),
+            peak,
+            rms
+        );
         if trimmed.samples.is_empty() {
+            if raw_samples == 0 || peak < 1e-6 {
+                let msg = "未采集到麦克风声音（音频全静音），请检查系统麦克风权限或默认输入设备"
+                    .to_string();
+                tracing::warn!("{msg}");
+                self.emit(EngineEvent::DictationError { message: msg });
+            } else {
+                tracing::info!("dictation audio below VAD threshold, ignoring");
+            }
             return Ok(AsrResult {
                 text: String::new(),
                 detected_language: None,
@@ -197,6 +215,13 @@ impl VoxEngine {
                 ));
             }
         };
+        tracing::info!(
+            "ASR completed: model={}, text_chars={}, elapsed_ms={}, auto_paste={}",
+            model_id,
+            result.text.chars().count(),
+            result.elapsed_ms,
+            auto_paste
+        );
 
         if !result.text.trim().is_empty() {
             let cur_settings = self.settings();
@@ -270,4 +295,21 @@ impl VoxEngine {
             *guard = None;
         }
     }
+}
+
+fn audio_stats(samples: &[f32]) -> (f32, f32) {
+    if samples.is_empty() {
+        return (0.0, 0.0);
+    }
+    let mut peak = 0.0f32;
+    let mut sum_sq = 0.0f64;
+    for &s in samples {
+        let a = s.abs();
+        if a > peak {
+            peak = a;
+        }
+        sum_sq += (s as f64) * (s as f64);
+    }
+    let rms = (sum_sq / samples.len() as f64).sqrt() as f32;
+    (peak, rms)
 }

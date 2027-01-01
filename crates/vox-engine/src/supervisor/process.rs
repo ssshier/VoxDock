@@ -85,7 +85,7 @@ impl WorkerSupervisor {
         let mut cmd = Command::new(&self.binary_path);
         cmd.stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::null())
+            .stderr(Stdio::inherit())
             .kill_on_drop(true);
         #[cfg(target_os = "windows")]
         {

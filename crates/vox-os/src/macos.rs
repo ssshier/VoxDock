@@ -35,6 +35,9 @@ unsafe extern "C" {
 #[link(name = "AppKit", kind = "framework")]
 unsafe extern "C" {}
 
+#[link(name = "AVFoundation", kind = "framework")]
+unsafe extern "C" {}
+
 #[link(name = "objc")]
 unsafe extern "C" {
     fn objc_getClass(name: *const std::ffi::c_char) -> *mut c_void;
@@ -389,6 +392,11 @@ pub struct MacPermissionInspector;
 
 impl PermissionInspector for MacPermissionInspector {
     fn inspect(&self) -> PlatformPermissions {
+        let microphone = if is_microphone_authorized() {
+            PermissionState::Granted
+        } else {
+            PermissionState::Missing
+        };
         let accessibility = if is_accessibility_trusted() {
             PermissionState::Granted
         } else {
@@ -400,7 +408,7 @@ impl PermissionInspector for MacPermissionInspector {
             PermissionState::Missing
         };
         PlatformPermissions {
-            microphone: PermissionState::Granted,
+            microphone,
             accessibility,
             input_monitoring,
         }
@@ -424,6 +432,37 @@ pub fn open_permission_settings(target: PermissionTarget) -> VoxResult<()> {
         .spawn()
         .map_err(|err| VoxError::new(VoxErrorKind::Io, err.to_string()))?;
     Ok(())
+}
+
+fn is_microphone_authorized() -> bool {
+    // AVAuthorizationStatusAuthorized == 3; AVMediaTypeAudio == @"soun".
+    type MsgIdCstr =
+        unsafe extern "C" fn(*mut c_void, *mut c_void, *const std::ffi::c_char) -> *mut c_void;
+    type MsgIsizeId = unsafe extern "C" fn(*mut c_void, *mut c_void, *mut c_void) -> isize;
+    // SAFETY: Queries standard Foundation/AVFoundation read-only class methods.
+    unsafe {
+        let ns_string_cls = objc_getClass(c"NSString".as_ptr());
+        let av_device_cls = objc_getClass(c"AVCaptureDevice".as_ptr());
+        if ns_string_cls.is_null() || av_device_cls.is_null() {
+            return true;
+        }
+        let send_str: MsgIdCstr = std::mem::transmute(objc_msgSend as *const ());
+        let send_status: MsgIsizeId = std::mem::transmute(objc_msgSend as *const ());
+        let media_type = send_str(
+            ns_string_cls,
+            sel_registerName(c"stringWithUTF8String:".as_ptr()),
+            c"soun".as_ptr(),
+        );
+        if media_type.is_null() {
+            return true;
+        }
+        let status = send_status(
+            av_device_cls,
+            sel_registerName(c"authorizationStatusForMediaType:".as_ptr()),
+            media_type,
+        );
+        status == 3
+    }
 }
 
 fn is_accessibility_trusted() -> bool {

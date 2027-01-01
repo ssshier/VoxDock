@@ -1,7 +1,7 @@
 use crate::theme::VoxPalette;
 use gpui_kit::{IntoElement, div, prelude::*, px, svg};
 
-/// Crisp 24px VoxDock brand mark matching the white squircle + bold 6-bar waveform icon.
+/// Crisp 24px VoxDock brand mark matching the minimalist dual-capsule V icon.
 pub fn render_brand_mark(palette: VoxPalette) -> impl IntoElement {
     div()
         .w(px(24.0))

@@ -105,45 +105,33 @@ impl SystemTrayHost {
     }
 }
 
-/// Checks if a point `(ux, uy)` in the `176..848` (`672 × 672`) brand coordinate space
-/// falls inside the VoxDock 6-bar rounded waveform + sparkle silhouette.
-fn inside_voxdock_mark(ux: f32, uy: f32) -> bool {
-    const CAPSULES: &[(f32, f32, f32, f32)] = &[
-        (241.0, 457.0, 567.0, 33.0), // Bar 1
-        (349.0, 381.0, 643.0, 33.0), // Bar 2
-        (457.0, 281.0, 743.0, 33.0), // Bar 3 (tallest)
-        (565.0, 469.0, 612.0, 33.0), // Bar 4 lower stem
-        (673.0, 361.0, 663.0, 33.0), // Bar 5
-        (781.0, 457.0, 567.0, 33.0), // Bar 6
-    ];
-    for &(cx, y0, y1, r) in CAPSULES {
-        let clamped_y = uy.clamp(y0, y1);
-        let dx = ux - cx;
-        let dy = uy - clamped_y;
-        if dx * dx + dy * dy <= r * r {
-            return true;
-        }
-    }
-    // 4-point sparkle atop bar 4 centered at (565, 366) + subtle connecting neck
-    let sx = (ux - 565.0).abs() / 56.0;
-    let sy = (uy - 366.0).abs() / 66.0;
-    if sx.sqrt() + sy.sqrt() <= 1.0 {
-        return true;
-    }
-    if (ux - 565.0).abs() <= 13.0 && (410.0..=470.0).contains(&uy) {
-        return true;
-    }
-    // Accent dot at (606, 313)
-    let dx = ux - 606.0;
-    let dy = uy - 313.0;
-    dx * dx + dy * dy <= 16.0 * 16.0
+/// Checks if `(px, py)` lies within radius `r` of the line segment `(x0, y0) -> (x1, y1)`.
+fn inside_capsule(px: f32, py: f32, x0: f32, y0: f32, x1: f32, y1: f32, r: f32) -> bool {
+    let vx = x1 - x0;
+    let vy = y1 - y0;
+    let len_sq = vx * vx + vy * vy;
+    let t = if len_sq > 0.0 {
+        (((px - x0) * vx + (py - y0) * vy) / len_sq).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    let dx = px - (x0 + t * vx);
+    let dy = py - (y0 + t * vy);
+    dx * dx + dy * dy <= r * r
 }
 
-/// Renders a crisp anti-aliased monochrome 6-bar VoxDock waveform + sparkle glyph
-/// matching `assets/icons/voxdock-mark.svg` for the system tray (template-ready on macOS).
+/// Checks if a point `(ux, uy)` in the `200..824 × 192..816` (`624 × 624`) brand coordinate
+/// space falls inside the VoxDock dual-capsule V silhouette matching `voxdock-icon.svg`.
+fn inside_voxdock_mark(ux: f32, uy: f32) -> bool {
+    inside_capsule(ux, uy, 332.0, 356.0, 512.0, 652.0, 76.0)
+        || inside_capsule(ux, uy, 692.0, 356.0, 512.0, 652.0, 76.0)
+}
+
+/// Renders a crisp anti-aliased monochrome dual-capsule V glyph matching
+/// `assets/icons/voxdock-tray.svg` for the system tray (template-ready on macOS).
 pub fn build_waveform_icon_rgba(size: u32) -> (Vec<u8>, u32, u32) {
     let mut rgba = vec![0u8; (size * size * 4) as usize];
-    let scale = 672.0 / size as f32;
+    let scale = 624.0 / size as f32;
     const SUB: u32 = 4;
     const SUB_F: f32 = SUB as f32;
     const SAMPLES: f32 = (SUB * SUB) as f32;
@@ -152,9 +140,9 @@ pub fn build_waveform_icon_rgba(size: u32) -> (Vec<u8>, u32, u32) {
         for x in 0..size {
             let mut hits = 0u32;
             for sy in 0..SUB {
-                let uy = 176.0 + (y as f32 + (sy as f32 + 0.5) / SUB_F) * scale;
+                let uy = 192.0 + (y as f32 + (sy as f32 + 0.5) / SUB_F) * scale;
                 for sx in 0..SUB {
-                    let ux = 176.0 + (x as f32 + (sx as f32 + 0.5) / SUB_F) * scale;
+                    let ux = 200.0 + (x as f32 + (sx as f32 + 0.5) / SUB_F) * scale;
                     if inside_voxdock_mark(ux, uy) {
                         hits += 1;
                     }
