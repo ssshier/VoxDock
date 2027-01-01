@@ -25,9 +25,10 @@ use vox_os::{SingleInstanceGuard, SingleInstanceOutcome};
 gpui_kit::actions!(voxdock, [Quit, HideWindow, ShowWindow]);
 
 const VOXDOCK_MARK_SVG: &[u8] = include_bytes!("../../../assets/icons/voxdock-mark.svg");
+const VOXDOCK_MARK_COLOR_PNG: &[u8] = include_bytes!("../../../assets/icons/voxdock-mark-color.png");
 
-/// Composite asset source providing our bespoke VoxDock brand mark SVG alongside
-/// the full bundled Lucide icon catalog (`gpui_kit::assets::AllAssets`).
+/// Composite asset source providing our bespoke VoxDock brand mark SVG & full-color PNG
+/// alongside the full bundled Lucide icon catalog (`gpui_kit::assets::AllAssets`).
 #[derive(Clone, Copy, Debug, Default)]
 struct VoxDockAssets;
 
@@ -35,6 +36,9 @@ impl AssetSource for VoxDockAssets {
     fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
         if path == "voxdock/mark.svg" {
             return Ok(Some(Cow::Borrowed(VOXDOCK_MARK_SVG)));
+        }
+        if path == "voxdock/mark-color.png" {
+            return Ok(Some(Cow::Borrowed(VOXDOCK_MARK_COLOR_PNG)));
         }
         gpui_kit::assets::AllAssets.load(path)
     }

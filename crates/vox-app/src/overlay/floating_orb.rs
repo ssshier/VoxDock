@@ -1,8 +1,8 @@
 use crate::theme::VoxPalette;
 use gpui_kit::{
     Bounds, Context, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point,
-    Render, Window, WindowBackgroundAppearance, WindowBounds, WindowKind, WindowOptions, div,
-    point, prelude::*, px, rgb, rgba, size, svg,
+    Render, Window, WindowBackgroundAppearance, WindowBounds, WindowKind, WindowOptions, div, img,
+    point, prelude::*, px, rgb, rgba, size,
 };
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -194,12 +194,7 @@ fn render_orb_center(
             .flex()
             .items_center()
             .justify_center()
-            .child(
-                svg()
-                    .path("voxdock/mark.svg")
-                    .size(px(20.0))
-                    .text_color(white.opacity(0.9)),
-            )
+            .child(img("voxdock/mark-color.png").size(px(26.0)))
             .into_any_element(),
     }
 }
@@ -228,8 +223,8 @@ impl Render for FloatingOrbWindow {
             DictationState::Idle => (
                 ORB_CORE_SIZE,
                 rgba(0x00000000).into(),
-                rgba(0x16171CF2).into(),
-                rgba(0xFFFFFF26),
+                rgba(0xFFFFFFF7).into(),
+                rgba(0x0F172A1A),
             ),
         };
 

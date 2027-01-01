@@ -1,36 +1,36 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
   <defs>
-    <linearGradient id="vox-left" x1="280" y1="290" x2="560" y2="720" gradientUnits="userSpaceOnUse">
+    <linearGradient id="vox-left" x1="280" y1="322" x2="560" y2="752" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#0A90FF"/>
       <stop offset="100%" stop-color="#0A76FF"/>
     </linearGradient>
-    <linearGradient id="vox-right" x1="740" y1="290" x2="480" y2="720" gradientUnits="userSpaceOnUse">
+    <linearGradient id="vox-right" x1="740" y1="322" x2="480" y2="752" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#8B82FF"/>
       <stop offset="100%" stop-color="#7068FF"/>
     </linearGradient>
-    <linearGradient id="overlap-shade" x1="485" y1="530" x2="605" y2="455" gradientUnits="userSpaceOnUse">
+    <linearGradient id="overlap-shade" x1="485" y1="562" x2="605" y2="487" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#2D35A8" stop-opacity="0.32"/>
       <stop offset="45%" stop-color="#3E47B8" stop-opacity="0.14"/>
       <stop offset="100%" stop-color="#7068FF" stop-opacity="0"/>
     </linearGradient>
     <clipPath id="right-arm-clip">
-      <path d="M 627.1 316.5 A 76 76 0 0 1 756.9 395.5 L 576.9 691.5 A 76 76 0 0 1 447.1 612.5 Z"/>
+      <path d="M 627.1 348.5 A 76 76 0 0 1 756.9 427.5 L 576.9 723.5 A 76 76 0 0 1 447.1 644.5 Z"/>
     </clipPath>
   </defs>
 
   <!-- Pure white borderless macOS squircle (Apple HIG 848x848 grid) -->
   <rect x="88" y="88" width="848" height="848" rx="208" ry="208" fill="#FFFFFF"/>
 
-  <!-- Right periwinkle-violet capsule (behind) -->
-  <line x1="692" y1="356" x2="512" y2="652"
+  <!-- Right periwinkle-violet capsule (behind, optically centered at centroid y=512) -->
+  <line x1="692" y1="388" x2="512" y2="684"
         stroke="url(#vox-right)" stroke-width="152" stroke-linecap="round"/>
 
   <!-- Soft diffused indigo gradient shadow on right arm where left arm crosses -->
   <g clip-path="url(#right-arm-clip)">
-    <rect x="430" y="380" width="210" height="320" fill="url(#overlap-shade)"/>
+    <rect x="430" y="412" width="210" height="320" fill="url(#overlap-shade)"/>
   </g>
 
   <!-- Left Apple cobalt-blue capsule (in front) -->
-  <line x1="332" y1="356" x2="512" y2="652"
+  <line x1="332" y1="388" x2="512" y2="684"
         stroke="url(#vox-left)" stroke-width="152" stroke-linecap="round"/>
 </svg>

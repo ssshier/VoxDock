@@ -1,20 +1,17 @@
 use crate::theme::VoxPalette;
-use gpui_kit::{IntoElement, div, prelude::*, px, svg};
+use gpui_kit::{IntoElement, div, img, prelude::*, px, rgb};
 
-/// Crisp 24px VoxDock brand mark matching the minimalist dual-capsule V icon.
+/// Crisp 24px VoxDock brand mark matching the white squircle + dual-capsule V app icon.
 pub fn render_brand_mark(palette: VoxPalette) -> impl IntoElement {
     div()
         .w(px(24.0))
         .h(px(24.0))
         .rounded(px(7.0))
-        .bg(palette.bg_surface)
+        .bg(rgb(0xFFFFFF))
+        .border_1()
+        .border_color(palette.border_subtle)
         .flex()
         .items_center()
         .justify_center()
-        .child(
-            svg()
-                .path("voxdock/mark.svg")
-                .size(px(18.0))
-                .text_color(palette.accent),
-        )
+        .child(img("voxdock/mark-color.png").size(px(18.0)))
 }

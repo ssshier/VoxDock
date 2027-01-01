@@ -120,18 +120,18 @@ fn inside_capsule(px: f32, py: f32, x0: f32, y0: f32, x1: f32, y1: f32, r: f32) 
     dx * dx + dy * dy <= r * r
 }
 
-/// Checks if a point `(ux, uy)` in the `200..824 × 192..816` (`624 × 624`) brand coordinate
-/// space falls inside the VoxDock dual-capsule V silhouette matching `voxdock-icon.svg`.
+/// Checks if a point `(ux, uy)` in the `132..892 × 140..900` (`760 × 760`) tray coordinate
+/// space falls inside the optically centered VoxDock dual-capsule V silhouette.
 fn inside_voxdock_mark(ux: f32, uy: f32) -> bool {
-    inside_capsule(ux, uy, 332.0, 356.0, 512.0, 652.0, 76.0)
-        || inside_capsule(ux, uy, 692.0, 356.0, 512.0, 652.0, 76.0)
+    inside_capsule(ux, uy, 332.0, 388.0, 512.0, 684.0, 76.0)
+        || inside_capsule(ux, uy, 692.0, 388.0, 512.0, 684.0, 76.0)
 }
 
 /// Renders a crisp anti-aliased monochrome dual-capsule V glyph matching
 /// `assets/icons/voxdock-tray.svg` for the system tray (template-ready on macOS).
 pub fn build_waveform_icon_rgba(size: u32) -> (Vec<u8>, u32, u32) {
     let mut rgba = vec![0u8; (size * size * 4) as usize];
-    let scale = 624.0 / size as f32;
+    let scale = 760.0 / size as f32;
     const SUB: u32 = 4;
     const SUB_F: f32 = SUB as f32;
     const SAMPLES: f32 = (SUB * SUB) as f32;
@@ -140,9 +140,9 @@ pub fn build_waveform_icon_rgba(size: u32) -> (Vec<u8>, u32, u32) {
         for x in 0..size {
             let mut hits = 0u32;
             for sy in 0..SUB {
-                let uy = 192.0 + (y as f32 + (sy as f32 + 0.5) / SUB_F) * scale;
+                let uy = 140.0 + (y as f32 + (sy as f32 + 0.5) / SUB_F) * scale;
                 for sx in 0..SUB {
-                    let ux = 200.0 + (x as f32 + (sx as f32 + 0.5) / SUB_F) * scale;
+                    let ux = 132.0 + (x as f32 + (sx as f32 + 0.5) / SUB_F) * scale;
                     if inside_voxdock_mark(ux, uy) {
                         hits += 1;
                     }

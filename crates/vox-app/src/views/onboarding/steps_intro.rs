@@ -2,7 +2,7 @@ use crate::app_shell::WorkbenchShell;
 use crate::components::{render_lucide_icon, render_status_pill};
 use crate::state::WorkbenchState;
 use crate::theme::{VoxPalette, typo};
-use gpui_kit::{Context, FontWeight, Hsla, IntoElement, SharedString, div, prelude::*, px, svg};
+use gpui_kit::{Context, FontWeight, Hsla, IntoElement, SharedString, div, img, prelude::*, px, rgb, svg};
 use vox_i18n::I18n;
 use vox_os::{PermissionState, PermissionTarget};
 
@@ -18,17 +18,14 @@ pub fn render_welcome_step(i18n: &I18n, palette: VoxPalette) -> impl IntoElement
                 .w(px(64.0))
                 .h(px(64.0))
                 .rounded(px(18.0))
-                .bg(palette.card_indigo)
+                .bg(rgb(0xFFFFFF))
+                .border_1()
+                .border_color(palette.border_subtle)
                 .shadow_md()
                 .flex()
                 .items_center()
                 .justify_center()
-                .child(
-                    svg()
-                        .path("voxdock/mark.svg")
-                        .size(px(36.0))
-                        .text_color(palette.card_on_color),
-                ),
+                .child(img("voxdock/mark-color.png").size(px(40.0))),
         )
         .child(
             div()
@@ -208,6 +205,28 @@ pub fn render_permissions_step(
                                         this.on_request_permission(target, cx);
                                     }))
                                     .child(i18n.t("onboarding-perm-request")),
+                            )
+                        })
+                        .when(status == PermissionState::Granted, |el| {
+                            el.child(
+                                div()
+                                    .id(SharedString::from(format!("open-{id}")))
+                                    .h(px(26.0))
+                                    .px(px(10.0))
+                                    .rounded_full()
+                                    .flex()
+                                    .items_center()
+                                    .cursor_pointer()
+                                    .bg(palette.bg_surface)
+                                    .border_1()
+                                    .border_color(palette.border_subtle)
+                                    .hover(|s| s.bg(palette.bg_hover))
+                                    .text_size(px(typo::CAPTION))
+                                    .text_color(palette.fg_secondary)
+                                    .on_click(cx.listener(move |this, _, _, _| {
+                                        this.on_open_permission_settings(target);
+                                    }))
+                                    .child(i18n.t("settings-perm-manage")),
                             )
                         }),
                 ),

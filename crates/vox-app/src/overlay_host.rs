@@ -77,10 +77,10 @@ impl WorkbenchShell {
             dirty = true;
         }
 
-        if self.state.show_onboarding
-            && self.state.onboarding_step == crate::state::OnboardingStep::Permissions
-            && self.last_perm_poll.elapsed() >= Duration::from_secs(1)
-        {
+        let should_poll_perms = (self.state.show_onboarding
+            && self.state.onboarding_step == crate::state::OnboardingStep::Permissions)
+            || self.state.active_section == crate::state::NavSection::Settings;
+        if should_poll_perms && self.last_perm_poll.elapsed() >= Duration::from_secs(1) {
             self.last_perm_poll = Instant::now();
             let before = self.state.permissions.clone();
             self.state.refresh_permissions();

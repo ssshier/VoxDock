@@ -167,13 +167,33 @@ fn render_permissions_card(
                         .gap(px(8.0))
                         .child(render_status_pill(badge_label, color, palette))
                         .when(status == PermissionState::Missing, |el| {
+                            el.child(
+                                div()
+                                    .id(SharedString::from(format!("open-{id}")))
+                                    .h(px(26.0))
+                                    .px(px(11.0))
+                                    .rounded_full()
+                                    .flex()
+                                    .items_center()
+                                    .cursor_pointer()
+                                    .bg(palette.accent_fill)
+                                    .text_size(px(typo::CAPTION))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_color(palette.on_accent)
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        this.on_request_permission(target, cx);
+                                    }))
+                                    .child(i18n.t("settings-perm-open")),
+                            )
+                        })
+                        .when(status == PermissionState::Granted, |el| {
                             el.child(render_secondary_button(
-                                SharedString::from(format!("open-{id}")),
-                                i18n.t("settings-perm-open"),
+                                SharedString::from(format!("manage-{id}")),
+                                i18n.t("settings-perm-manage"),
                                 None,
                                 palette,
-                                cx.listener(move |this, _, _, cx| {
-                                    this.on_request_permission(target, cx);
+                                cx.listener(move |this, _, _, _| {
+                                    this.on_open_permission_settings(target);
                                 }),
                             ))
                         }),
