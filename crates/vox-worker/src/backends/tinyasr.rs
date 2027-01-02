@@ -100,6 +100,14 @@ impl AsrBackend for TinyAsrBackend {
         &self.spec
     }
 
+    fn effective_compute(&self) -> ComputeBackend {
+        ComputeBackend::Cpu
+    }
+
+    fn runtime_label(&self) -> String {
+        "tinyasr(Cpu)".to_string()
+    }
+
     fn capabilities(&self) -> AsrCapabilities {
         AsrCapabilities {
             streaming: true,

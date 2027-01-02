@@ -1,7 +1,10 @@
+mod compute;
+
 use crate::app_shell::WorkbenchShell;
 use crate::components::{render_native_switch, render_secondary_button, render_status_pill};
 use crate::state::WorkbenchState;
 use crate::theme::{VoxPalette, typo};
+use compute::render_compute_card;
 use gpui_kit::{Context, FontWeight, SharedString, div, prelude::*, px};
 use vox_i18n::I18n;
 use vox_os::{PermissionState, PermissionTarget};
@@ -18,6 +21,7 @@ pub fn render_settings_view(
         .flex()
         .flex_col()
         .gap(px(16.0))
+        .child(render_compute_card(state, i18n, palette, cx))
         .child(render_permissions_card(state, i18n, palette, cx))
         .child(render_runtime_card(state, i18n, palette, cx))
         .child(render_onboarding_card(i18n, palette, cx))

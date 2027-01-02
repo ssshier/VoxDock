@@ -44,6 +44,7 @@ pub struct ModelLoadStatus {
     pub model_id: String,
     pub loaded: bool,
     pub backend: ComputeBackend,
+    pub runtime_label: Option<String>,
     pub weights_dir: Option<String>,
     pub detail: Option<String>,
 }
@@ -86,8 +87,13 @@ pub struct VoxEngine {
 impl VoxEngine {
     pub fn new(config: VoxEngineConfig, store: VoxStore) -> Self {
         let (events, _) = broadcast::channel(128);
+        let supervisor = WorkerSupervisor::new(config.worker_binary);
+        supervisor.set_runtime_env(
+            config.settings.llama_server_path.clone(),
+            config.settings.cuda_path.clone(),
+        );
         Self {
-            supervisor: WorkerSupervisor::new(config.worker_binary),
+            supervisor,
             store: Arc::new(Mutex::new(store)),
             data_dir: config.data_dir,
             settings: Mutex::new(config.settings),
@@ -126,10 +132,25 @@ impl VoxEngine {
     pub fn update_settings(&self, next: AppSettings) -> VoxResult<()> {
         let settings_path = paths::settings_file_path(&self.data_dir);
         next.save_to_file(&settings_path)?;
+        self.supervisor
+            .set_runtime_env(next.llama_server_path.clone(), next.cuda_path.clone());
         if let Ok(mut guard) = self.settings.lock() {
             *guard = next;
         }
         Ok(())
+    }
+
+    /// Restarts `vox-worker` so updated compute backend or runtime path settings take effect,
+    /// then reloads the active ASR (and LLM if polish is enabled).
+    pub async fn restart_worker_and_reload(&self) -> VoxResult<()> {
+        self.clear_loaded_models();
+        self.supervisor.shutdown().await;
+        self.emit(EngineEvent::WorkerRestarted);
+        let asr_res = self.reload_active_asr().await;
+        if self.settings().polish.enabled {
+            let _ = self.reload_active_llm().await;
+        }
+        asr_res
     }
 
     pub async fn ping_worker(&self) -> VoxResult<WorkerResponse> {

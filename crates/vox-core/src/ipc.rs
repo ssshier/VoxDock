@@ -75,6 +75,10 @@ pub enum WorkerResponse {
     ModelLoaded {
         model_id: String,
         vram_mb: u64,
+        #[serde(default)]
+        effective_backend: Option<ComputeBackend>,
+        #[serde(default)]
+        runtime_label: Option<String>,
     },
     ModelUnloaded {
         model_id: String,

@@ -22,6 +22,7 @@ enum Qwen3AsrRuntime {
 pub struct Qwen3AsrBackend {
     spec: ModelSpec,
     compute: ComputeBackend,
+    runtime_label: String,
     runtime: Qwen3AsrRuntime,
 }
 
@@ -52,17 +53,19 @@ impl Qwen3AsrBackend {
         if let Some((model_gguf, mmproj_gguf)) = find_asr_gguf_pair(&dir) {
             let engine = LlamaServerAsrEngine::try_start(&model_gguf, &mmproj_gguf, compute)?;
             let effective_compute = engine.effective_compute();
+            let runtime_label = engine.backend_label().to_string();
             tracing::info!(
                 model_id = %model_id,
                 requested = ?compute,
                 effective = ?effective_compute,
-                backend = %engine.backend_label(),
+                backend = %runtime_label,
                 dir = %dir.display(),
                 "loading Qwen3-ASR GGUF via llama-server"
             );
             return Ok(Self {
                 spec,
                 compute: effective_compute,
+                runtime_label,
                 runtime: Qwen3AsrRuntime::LlamaServer(Arc::new(Mutex::new(engine))),
             });
         }
@@ -71,6 +74,7 @@ impl Qwen3AsrBackend {
         ensure_qwen3_tokenizer_json(&dir)?;
 
         let (device, effective_compute) = resolve_device(compute);
+        let runtime_label = format!("candle({effective_compute:?})");
         tracing::info!(
             model_id = %model_id,
             requested = ?compute,
@@ -89,6 +93,7 @@ impl Qwen3AsrBackend {
         Ok(Self {
             spec,
             compute: effective_compute,
+            runtime_label,
             runtime: Qwen3AsrRuntime::Candle(Arc::new(engine)),
         })
     }
@@ -195,6 +200,14 @@ fn resolve_device(requested: ComputeBackend) -> (Device, ComputeBackend) {
 impl AsrBackend for Qwen3AsrBackend {
     fn spec(&self) -> &ModelSpec {
         &self.spec
+    }
+
+    fn effective_compute(&self) -> ComputeBackend {
+        self.compute
+    }
+
+    fn runtime_label(&self) -> String {
+        self.runtime_label.clone()
     }
 
     fn capabilities(&self) -> AsrCapabilities {

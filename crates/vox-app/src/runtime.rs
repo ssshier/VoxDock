@@ -179,6 +179,15 @@ impl DesktopRuntime {
         });
     }
 
+    pub fn restart_worker_and_reload(&self) {
+        let engine = Arc::clone(&self.engine);
+        self.rt.spawn(async move {
+            if let Err(err) = engine.restart_worker_and_reload().await {
+                tracing::warn!("worker restart & reload failed: {}", err.message);
+            }
+        });
+    }
+
     /// Idempotent, bounded-time graceful shutdown: stops audio capture and terminates
     /// the isolated inference worker without hanging.
     pub fn shutdown(&mut self) {

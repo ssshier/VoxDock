@@ -25,6 +25,7 @@ pub struct LlamaServerEngine {
     child: Child,
     endpoint: Endpoint,
     backend_label: String,
+    effective_compute: ComputeBackend,
 }
 
 impl LlamaServerEngine {
@@ -62,21 +63,23 @@ impl LlamaServerEngine {
 
         // Try optimized flags first (FlashAttention + KV reuse + N-gram lookup),
         // then minimal flags for older builds, then CPU (--device none) if GPU init fails.
-        let mut plans: Vec<(&str, &[&str], &str)> = Vec::new();
+        let mut plans: Vec<(&str, &[&str], &str, ComputeBackend)> = Vec::new();
         if ngl != "0" {
-            plans.push((ngl, gpu_opt, &label));
-            plans.push((ngl, &[], &label));
-            plans.push(("0", cpu_opt, "llama-server(CpuFallback)"));
-            plans.push(("0", cpu_min, "llama-server(CpuFallback)"));
-            plans.push(("0", &[], "llama-server(CpuFallback)"));
+            plans.push((ngl, gpu_opt, &label, compute));
+            plans.push((ngl, &[], &label, compute));
+            plans.push(("0", cpu_opt, "llama-server(CpuFallback)", ComputeBackend::Cpu));
+            plans.push(("0", cpu_min, "llama-server(CpuFallback)", ComputeBackend::Cpu));
+            plans.push(("0", &[], "llama-server(CpuFallback)", ComputeBackend::Cpu));
         } else {
-            plans.push(("0", cpu_opt, &label));
-            plans.push(("0", cpu_min, &label));
-            plans.push(("0", &[], &label));
+            plans.push(("0", cpu_opt, &label, ComputeBackend::Cpu));
+            plans.push(("0", cpu_min, &label, ComputeBackend::Cpu));
+            plans.push(("0", &[], &label, ComputeBackend::Cpu));
         }
 
-        for (layers, args, tier_label) in plans {
-            if let Ok(engine) = Self::spawn_and_wait(&bin, gguf_path, layers, args, tier_label) {
+        for (layers, args, tier_label, eff_compute) in plans {
+            if let Ok(engine) =
+                Self::spawn_and_wait(&bin, gguf_path, layers, args, tier_label, eff_compute)
+            {
                 return Some(engine);
             }
         }
@@ -86,6 +89,10 @@ impl LlamaServerEngine {
 
     pub fn backend_label(&self) -> &str {
         &self.backend_label
+    }
+
+    pub fn effective_compute(&self) -> ComputeBackend {
+        self.effective_compute
     }
 
     pub fn complete(&mut self, prompt: &str, max_new_tokens: usize) -> VoxResult<String> {
@@ -126,6 +133,7 @@ impl LlamaServerEngine {
         ngl: &str,
         extra_args: &[&str],
         label: &str,
+        effective_compute: ComputeBackend,
     ) -> Result<Self, String> {
         let (endpoint, bind_args) = prepare_endpoint()?;
         let mut cmd = Command::new(bin);
@@ -135,6 +143,7 @@ impl LlamaServerEngine {
             const CREATE_NO_WINDOW: u32 = 0x0800_0000;
             cmd.creation_flags(CREATE_NO_WINDOW);
         }
+        apply_cuda_runtime_path(&mut cmd);
         cmd.arg("-m")
             .arg(gguf_path)
             .args(["-c", "1024", "-np", "1", "-ngl", ngl, "--no-ui"])
@@ -157,6 +166,7 @@ impl LlamaServerEngine {
                     child,
                     endpoint,
                     backend_label: label.to_string(),
+                    effective_compute,
                 });
             }
             std::thread::sleep(Duration::from_millis(15));
@@ -178,48 +188,18 @@ impl Drop for LlamaServerEngine {
 }
 
 pub fn find_llama_server_binary() -> Option<PathBuf> {
-    if let Ok(custom) = std::env::var("VOXDOCK_LLAMA_SERVER") {
-        let p = PathBuf::from(custom);
-        if p.is_file() {
-            return Some(p);
-        }
-    }
+    vox_models::compute_probe::resolve_llama_server_path(None).map(|(p, _)| p)
+}
 
-    let exe_name = if cfg!(windows) {
-        "llama-server.exe"
-    } else {
-        "llama-server"
-    };
-
-    if let Ok(cur_exe) = std::env::current_exe()
-        && let Some(dir) = cur_exe.parent()
+pub(crate) fn apply_cuda_runtime_path(cmd: &mut Command) {
+    if let Some((cuda_bin, _)) = vox_models::compute_probe::resolve_cuda_bin_dir(None)
+        && let Some(aug_path) = vox_models::compute_probe::build_augmented_path_env(
+            Some(&cuda_bin),
+            std::env::var_os("PATH").as_deref(),
+        )
     {
-        let sibling = dir.join(exe_name);
-        if sibling.is_file() {
-            return Some(sibling);
-        }
+        cmd.env("PATH", aug_path);
     }
-
-    #[cfg(target_os = "macos")]
-    for candidate in [
-        "/opt/homebrew/bin/llama-server",
-        "/usr/local/bin/llama-server",
-    ] {
-        let p = PathBuf::from(candidate);
-        if p.is_file() {
-            return Some(p);
-        }
-    }
-
-    if let Ok(path_var) = std::env::var("PATH") {
-        for dir in std::env::split_paths(&path_var) {
-            let p = dir.join(exe_name);
-            if p.is_file() {
-                return Some(p);
-            }
-        }
-    }
-    None
 }
 
 pub(crate) fn prepare_endpoint() -> Result<(Endpoint, Vec<String>), String> {

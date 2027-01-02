@@ -7,6 +7,7 @@ use vox_engine::dictation::DictationState;
 use vox_engine::paths::{WeightsInspection, inspect_weights_dir, resolve_asr_weights_dir};
 use vox_engine::polish::{LlmWeightsInspection, inspect_llm_weights_dir};
 use vox_engine::{EngineEvent, ModelLoadStatus};
+use vox_models::compute_probe::ComputeEnvironment;
 use vox_models::downloader::DownloadProgress;
 use vox_models::hardware::HardwareProfile;
 use vox_os::{PlatformPermissions, default_permission_inspector};
@@ -94,6 +95,7 @@ pub struct WorkbenchState {
     pub settings: AppSettings,
     pub data_dir: PathBuf,
     pub hardware: HardwareProfile,
+    pub compute_env: ComputeEnvironment,
     pub permissions: PlatformPermissions,
     pub dictation_state: DictationState,
     pub waveform_bars: Vec<f32>,
@@ -130,12 +132,17 @@ impl WorkbenchState {
         history: Vec<DictationRecord>,
     ) -> Self {
         let weights_inspection = compute_weights_inspection(&settings, &data_dir);
+        let compute_env = ComputeEnvironment::probe(
+            settings.llama_server_path.as_deref(),
+            settings.cuda_path.as_deref(),
+        );
         let show_onboarding = !settings.onboarding_completed;
         let mut st = Self {
             active_section: NavSection::Dictation,
             settings,
             data_dir,
             hardware: HardwareProfile::detect(),
+            compute_env,
             permissions: default_permission_inspector().inspect(),
             dictation_state: DictationState::Idle,
             waveform_bars: vec![0.12; WAVEFORM_BARS],
@@ -191,6 +198,13 @@ impl WorkbenchState {
 
     pub fn refresh_permissions(&mut self) {
         self.permissions = default_permission_inspector().inspect();
+    }
+
+    pub fn refresh_compute_env(&mut self) {
+        self.compute_env = ComputeEnvironment::probe(
+            self.settings.llama_server_path.as_deref(),
+            self.settings.cuda_path.as_deref(),
+        );
     }
 
     pub fn refresh_weights_inspection(&mut self) {
@@ -300,7 +314,11 @@ impl WorkbenchState {
                 }
                 false
             }
-            EngineEvent::WorkerRestarted => false,
+            EngineEvent::WorkerRestarted => {
+                self.asr_model_status = None;
+                self.llm_model_status = None;
+                false
+            }
             EngineEvent::PolishCompleted { result } => {
                 self.latest_text = Some(result.polished_text.clone());
                 self.last_polish = Some(result);

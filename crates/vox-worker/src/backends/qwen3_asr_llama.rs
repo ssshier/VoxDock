@@ -1,6 +1,6 @@
 use crate::backends::llama_server::{
-    Endpoint, cleanup_endpoint, find_llama_server_binary, http_post_bytes, http_request,
-    prepare_endpoint,
+    Endpoint, apply_cuda_runtime_path, cleanup_endpoint, find_llama_server_binary,
+    http_post_bytes, http_request, prepare_endpoint,
 };
 use serde_json::json;
 use std::io::Read;
@@ -198,6 +198,7 @@ impl LlamaServerAsrEngine {
             const CREATE_NO_WINDOW: u32 = 0x0800_0000;
             cmd.creation_flags(CREATE_NO_WINDOW);
         }
+        apply_cuda_runtime_path(&mut cmd);
         cmd.arg("-m")
             .arg(model_gguf)
             .arg("--mmproj")

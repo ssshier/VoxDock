@@ -26,7 +26,11 @@ impl VoxEngine {
             .await?;
 
         match &resp {
-            WorkerResponse::ModelLoaded { .. } => {
+            WorkerResponse::ModelLoaded {
+                effective_backend,
+                runtime_label,
+                ..
+            } => {
                 if kind == ModelKind::Asr
                     && let Ok(mut guard) = self.loaded_asr.lock()
                 {
@@ -40,7 +44,8 @@ impl VoxEngine {
                     kind,
                     model_id: model_id.to_string(),
                     loaded: true,
-                    backend,
+                    backend: effective_backend.unwrap_or(backend),
+                    runtime_label: runtime_label.clone(),
                     weights_dir,
                     detail: None,
                 }));
@@ -52,6 +57,7 @@ impl VoxEngine {
                     model_id: model_id.to_string(),
                     loaded: false,
                     backend,
+                    runtime_label: None,
                     weights_dir,
                     detail: Some(error.message.clone()),
                 }));

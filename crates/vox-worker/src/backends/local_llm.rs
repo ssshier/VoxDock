@@ -54,6 +54,8 @@ enum LlmRuntime {
 /// N-gram speculative lookup) and transparently falls back to embedded Candle GGUF.
 pub struct LocalLlmBackend {
     spec: ModelSpec,
+    effective_compute: ComputeBackend,
+    runtime_label: String,
     runtime: Mutex<LlmRuntime>,
 }
 
@@ -86,16 +88,28 @@ impl LocalLlmBackend {
         let gguf_path = find_gguf_in_dir(Path::new(dir_str))?;
 
         if let Some(server) = LlamaServerEngine::try_start(&gguf_path, compute) {
+            let effective_compute = server.effective_compute();
+            let runtime_label = server.backend_label().to_string();
             return Ok(Self {
                 spec,
+                effective_compute,
+                runtime_label,
                 runtime: Mutex::new(LlmRuntime::LlamaServer(server)),
             });
         }
 
         let (gguf_path, tok_path) = validate_llm_weights_dir(Path::new(dir_str))?;
         let candle = load_candle_gguf(&gguf_path, &tok_path, compute)?;
+        let effective_compute = match candle.device {
+            Device::Metal(_) => ComputeBackend::Metal,
+            Device::Cuda(_) => ComputeBackend::Cuda,
+            Device::Cpu => ComputeBackend::Cpu,
+        };
+        let runtime_label = format!("candle({effective_compute:?})");
         Ok(Self {
             spec,
+            effective_compute,
+            runtime_label,
             runtime: Mutex::new(LlmRuntime::Candle(Box::new(candle))),
         })
     }
@@ -256,6 +270,14 @@ fn run_candle_decode(
 impl LlmPolisherBackend for LocalLlmBackend {
     fn spec(&self) -> &ModelSpec {
         &self.spec
+    }
+
+    fn effective_compute(&self) -> ComputeBackend {
+        self.effective_compute
+    }
+
+    fn runtime_label(&self) -> String {
+        self.runtime_label.clone()
     }
 
     async fn polish(&self, req: &PolishRequest) -> VoxResult<PolishResult> {

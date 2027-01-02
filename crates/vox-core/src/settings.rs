@@ -86,6 +86,10 @@ pub struct AppSettings {
     #[serde(default)]
     pub preferred_backend: Option<ComputeBackend>,
     #[serde(default)]
+    pub llama_server_path: Option<String>,
+    #[serde(default)]
+    pub cuda_path: Option<String>,
+    #[serde(default)]
     pub vram_policy: VramPolicy,
     #[serde(default = "default_history_days")]
     pub history_retention_days: u32,
@@ -164,6 +168,8 @@ impl Default for AppSettings {
             shake_mouse_enabled: true,
             active_asr_model: default_asr_model(),
             preferred_backend: None,
+            llama_server_path: None,
+            cuda_path: None,
             vram_policy: VramPolicy::default(),
             history_retention_days: default_history_days(),
             asr_weights_dir: None,

@@ -78,10 +78,14 @@ impl WorkerRouter {
                 match res {
                     Ok(Ok(backend)) => {
                         let vram_mb = backend.spec().min_vram_mb;
+                        let effective_backend = Some(backend.effective_compute());
+                        let runtime_label = Some(backend.runtime_label());
                         self.registry.register_asr(backend);
                         WorkerResponse::ModelLoaded {
                             model_id: model_id_owned,
                             vram_mb,
+                            effective_backend,
+                            runtime_label,
                         }
                     }
                     Ok(Err(error)) => WorkerResponse::Error { error },
@@ -102,10 +106,14 @@ impl WorkerRouter {
                 match res {
                     Ok(Ok(backend)) => {
                         let vram_mb = backend.spec().min_vram_mb;
+                        let effective_backend = Some(backend.effective_compute());
+                        let runtime_label = Some(backend.runtime_label());
                         self.registry.register_llm(backend);
                         WorkerResponse::ModelLoaded {
                             model_id: model_id_owned,
                             vram_mb,
+                            effective_backend,
+                            runtime_label,
                         }
                     }
                     Ok(Err(error)) => WorkerResponse::Error { error },

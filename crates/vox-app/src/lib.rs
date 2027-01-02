@@ -1,4 +1,5 @@
 pub mod actions;
+pub mod actions_compute;
 pub mod actions_onboarding;
 pub mod actions_v013;
 pub mod actions_v014;

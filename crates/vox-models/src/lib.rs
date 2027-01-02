@@ -1,3 +1,4 @@
+pub mod compute_probe;
 pub mod downloader;
 mod downloader_extra;
 pub mod hardware;
@@ -17,12 +18,24 @@ use vox_core::{
 pub trait AsrBackend: Send + Sync {
     fn spec(&self) -> &ModelSpec;
     fn capabilities(&self) -> AsrCapabilities;
+    fn effective_compute(&self) -> vox_core::ComputeBackend {
+        vox_core::ComputeBackend::Cpu
+    }
+    fn runtime_label(&self) -> String {
+        self.spec().engine_family.clone()
+    }
     async fn transcribe(&self, audio: &PcmBuffer, req: &AsrRequest) -> VoxResult<AsrResult>;
 }
 
 #[async_trait]
 pub trait LlmPolisherBackend: Send + Sync {
     fn spec(&self) -> &ModelSpec;
+    fn effective_compute(&self) -> vox_core::ComputeBackend {
+        vox_core::ComputeBackend::Cpu
+    }
+    fn runtime_label(&self) -> String {
+        self.spec().engine_family.clone()
+    }
     async fn polish(&self, req: &PolishRequest) -> VoxResult<PolishResult>;
 }
 

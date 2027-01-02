@@ -19,6 +19,7 @@ pub struct WorkerSupervisor {
     binary_path: PathBuf,
     inner: Mutex<Option<RunningWorker>>,
     child_pid: AtomicU32,
+    runtime_env: std::sync::Mutex<(Option<String>, Option<String>)>,
 }
 
 impl WorkerSupervisor {
@@ -27,6 +28,14 @@ impl WorkerSupervisor {
             binary_path,
             inner: Mutex::new(None),
             child_pid: AtomicU32::new(0),
+            runtime_env: std::sync::Mutex::new((None, None)),
+        }
+    }
+
+    /// Updates manual `llama-server` and CUDA runtime path overrides for future worker spawns.
+    pub fn set_runtime_env(&self, llama_server_path: Option<String>, cuda_path: Option<String>) {
+        if let Ok(mut guard) = self.runtime_env.lock() {
+            *guard = (llama_server_path, cuda_path);
         }
     }
 
@@ -87,6 +96,27 @@ impl WorkerSupervisor {
             .stdout(Stdio::piped())
             .stderr(Stdio::inherit())
             .kill_on_drop(true);
+        let (manual_llama, manual_cuda) = self
+            .runtime_env
+            .lock()
+            .map(|g| g.clone())
+            .unwrap_or((None, None));
+        if let Some((llama_bin, _)) =
+            vox_models::compute_probe::resolve_llama_server_path(manual_llama.as_deref())
+        {
+            cmd.env("VOXDOCK_LLAMA_SERVER", llama_bin);
+        }
+        if let Some((cuda_bin, _)) =
+            vox_models::compute_probe::resolve_cuda_bin_dir(manual_cuda.as_deref())
+        {
+            cmd.env("VOXDOCK_CUDA_PATH", &cuda_bin);
+            if let Some(aug) = vox_models::compute_probe::build_augmented_path_env(
+                Some(&cuda_bin),
+                std::env::var_os("PATH").as_deref(),
+            ) {
+                cmd.env("PATH", aug);
+            }
+        }
         #[cfg(target_os = "windows")]
         {
             const CREATE_NO_WINDOW: u32 = 0x0800_0000;
