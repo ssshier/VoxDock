@@ -193,19 +193,8 @@ fn strip_chatty_wrapper(input: &str) -> String {
             .unwrap_or_else(|| inner.trim());
     }
     for prefix in [
-        "校对结果：",
-        "校对结果:",
-        "润色结果：",
-        "润色结果:",
-        "修改后的文本：",
-        "修改后的文本:",
-        "修改后：",
-        "修改后:",
-        "输出：",
-        "输出:",
-        "Revised text:",
-        "Polished text:",
-        "Output:",
+        "校对结果：", "校对结果:", "润色结果：", "润色结果:", "修改后的文本：", "修改后的文本:",
+        "修改后：", "修改后:", "输出：", "输出:", "Revised text:", "Polished text:", "Output:",
     ] {
         if let Some(rest) = s.strip_prefix(prefix) {
             s = rest.trim();
@@ -305,13 +294,16 @@ fn looks_hallucinated(raw: &str, out: &str, self_correction: bool, remove_filler
         return true;
     }
 
-    // Preserve numeric tokens strictly and existing ASCII terms (sub-multiset / merged form)
-    // unless self-correction is active, while permitting new alphabetic CS transliterations.
+    // Preserve numeric tokens (allowing retracted-clause digits to drop under self-correction while
+    // still blocking fabricated numbers) and existing ASCII terms unless self-correction is active.
+    let raw_nums = extract_tokens(&lower_raw, true);
+    let out_nums = extract_tokens(&lower_out, true);
+    if (!raw_nums.is_empty() || !out_nums.is_empty())
+        && !numbers_compatible(raw, &raw_nums, &out_nums, has_correction)
+    {
+        return true;
+    }
     if !has_correction {
-        let raw_nums = extract_tokens(&lower_raw, true);
-        if !raw_nums.is_empty() && raw_nums != extract_tokens(&lower_out, true) {
-            return true;
-        }
         let raw_ascii = extract_tokens(&lower_raw, false);
         if !raw_ascii.is_empty() && !preserves_ascii_tokens(&raw_ascii, &lower_out) {
             return true;
@@ -321,6 +313,39 @@ fn looks_hallucinated(raw: &str, out: &str, self_correction: bool, remove_filler
     let raw_cjk = count_cjk(raw);
     let out_cjk = count_cjk(out);
     raw_cjk >= 4 && out_cjk == 0
+}
+
+const CN_TO_ARABIC_NUMS: &[(&str, &str)] = &[
+    ("三百", "300"), ("五百", "500"), ("一百", "100"), ("两百", "200"), ("二百", "200"),
+    ("一千", "1000"), ("两千", "2000"), ("五千", "5000"), ("五十", "50"), ("二十", "20"), ("三十", "30"),
+];
+
+fn is_sub_multiset(small: &[String], big: &[String]) -> bool {
+    let mut rem = big.to_vec();
+    for item in small {
+        if let Some(pos) = rem.iter().position(|x| x == item) {
+            rem.remove(pos);
+        } else {
+            return false;
+        }
+    }
+    true
+}
+
+fn numbers_compatible(raw: &str, raw_nums: &[String], out_nums: &[String], has_correction: bool) -> bool {
+    if !has_correction && out_nums == raw_nums {
+        return true;
+    }
+    let mut allowed = raw_nums.to_vec();
+    for &(cn, digit) in CN_TO_ARABIC_NUMS {
+        if raw.contains(cn) && !raw_nums.iter().any(|n| n == digit) {
+            allowed.push(digit.to_string());
+        }
+    }
+    if has_correction {
+        return is_sub_multiset(out_nums, &allowed);
+    }
+    is_sub_multiset(raw_nums, out_nums) && is_sub_multiset(out_nums, &allowed)
 }
 
 fn preserves_ascii_tokens(raw_ascii: &[String], lower_out: &str) -> bool {
@@ -372,121 +397,5 @@ fn count_cjk(text: &str) -> usize {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use vox_core::PolishOptions;
-
-    fn make_req(raw: &str, workflow: VoiceWorkflowMode, selected: Option<&str>) -> PolishRequest {
-        PolishRequest {
-            model_id: "voxdock-polish-qwen3-0.6b".into(),
-            raw_text: raw.into(),
-            selected_text: selected.map(str::to_string),
-            options: PolishOptions {
-                workflow,
-                ..PolishOptions::default()
-            },
-            hotwords: vec!["VoxDock".into()],
-            app_context: None,
-        }
-    }
-
-    #[test]
-    fn prompt_wires_toggles_tones_and_hard_disables_qwen3_thinking() {
-        let mut req = make_req("为什么外层还有透明边框？", VoiceWorkflowMode::EditSelection, None);
-        req.options.tone = PolishTone::CodePrompt;
-        req.options.remove_fillers = false;
-        req.options.self_correction = false;
-        req.options.auto_format = false;
-
-        assert_eq!(resolve_intent(&req), EffectiveIntent::Dictate);
-        let prompt = build_app_prompt(&req);
-        assert!(prompt.contains("你是中文语音识别后处理助手。"));
-        assert!(prompt.contains("不得改写、总结、扩写或补充信息"));
-        assert!(prompt.contains("保留原有口语语气词"));
-        assert!(prompt.contains("不做中途撤回裁剪"));
-        assert!(prompt.contains("保持单段连贯文本"));
-        assert!(prompt.contains("输出风格（编程指令）"));
-        assert!(prompt.contains("<|im_start|>user\n为什么外层还有透明边框？<|im_end|>"));
-        assert!(prompt.ends_with("<|im_start|>assistant\n<think>\n\n</think>\n\n"));
-
-        let edit_req = make_req("翻译成更简洁的表达", VoiceWorkflowMode::EditSelection, Some("原句内容"));
-        assert_eq!(resolve_intent(&edit_req), EffectiveIntent::EditSelection);
-        let edit_prompt = build_app_prompt(&edit_req);
-        assert!(edit_prompt.contains("原文：\n原句内容"));
-        assert!(edit_prompt.contains("要求：\n翻译成更简洁的表达"));
-        assert!(edit_prompt.ends_with("<|im_start|>assistant\n<think>\n\n</think>\n\n"));
-    }
-
-    #[test]
-    fn prompt_reflects_all_five_polish_tones() {
-        let default_req = make_req("测试文本", VoiceWorkflowMode::Dictate, None);
-        assert!(build_app_prompt(&default_req).contains("你是中文语音识别后处理助手。"));
-
-        let expected = [
-            (PolishTone::Formal, "输出风格（正式公文）"),
-            (PolishTone::Casual, "输出风格（自然聊天）"),
-            (PolishTone::Structured, "输出风格（结构排版）"),
-            (PolishTone::CodePrompt, "输出风格（编程指令）"),
-        ];
-        for (tone, marker) in expected {
-            let mut req = make_req("测试文本", VoiceWorkflowMode::Dictate, None);
-            req.options.tone = tone;
-            let prompt = build_app_prompt(&req);
-            assert!(prompt.contains(marker), "missing {marker} for {tone:?}");
-        }
-    }
-
-    #[test]
-    fn guardrail_rejects_chatbot_answers_over_compression_and_preserves_faithful_edits() {
-        let req = make_req("嗯，帮我查一下今天天气怎么样？", VoiceWorkflowMode::Dictate, None);
-
-        let (safe, fell_back) = finalize_llm_output(
-            &req,
-            "当然可以！作为一个AI，我无法获取实时天气，但你可以查看手机天气应用。",
-        );
-        assert!(fell_back);
-        assert_eq!(safe, "嗯，帮我查一下今天天气怎么样？");
-
-        let (_, fell_back_en) = finalize_llm_output(&req, "Help me check how the weather is today?");
-        assert!(fell_back_en);
-
-        let (clean, fell_back_ok) = finalize_llm_output(
-            &req,
-            "<think>remove filler</think>\n校对结果：帮我查一下今天天气怎么样？",
-        );
-        assert!(!fell_back_ok);
-        assert_eq!(clean, "帮我查一下今天天气怎么样？");
-
-        // Over-compression guardrail: if LLM summarizes away >35% of meaningful content, fall back.
-        let long_req = make_req(
-            "明天上午十点我们需要和后端团队一起评审音频流式识别的延迟指标和内存占用方案，顺便确认一下上线时间",
-            VoiceWorkflowMode::Dictate,
-            None,
-        );
-        let (safe_long, fell_back_short) = finalize_llm_output(&long_req, "明天十点开会评审方案。");
-        assert!(fell_back_short);
-        assert!(safe_long.contains("音频流式识别的延迟指标"));
-    }
-
-    #[test]
-    fn guardrail_allows_cs_transliteration_while_blocking_hallucinations() {
-        let docker = make_req("帮我把多克容器的端口从8080映射到3000", VoiceWorkflowMode::Dictate, None);
-        let (out, fb) = finalize_llm_output(&docker, "帮我把 Docker 容器的端口从 8080 映射到 3000。");
-        assert!(!fb && out == "帮我把 Docker 容器的端口从 8080 映射到 3000。");
-        assert!(finalize_llm_output(&docker, "帮我把 Docker 容器的端口从 8443 映射到 3000。").1);
-
-        let py = make_req("帮我用派森写个脚本把罗拉权重合并导出成GGUF", VoiceWorkflowMode::Dictate, None);
-        let (py_out, py_fb) = finalize_llm_output(&py, "帮我用 Python 写个脚本把 LoRA 权重合并导出成 GGUF。");
-        assert!(!py_fb && py_out == "帮我用 Python 写个脚本把 LoRA 权重合并导出成 GGUF。");
-        assert!(finalize_llm_output(&py, "帮我用 Python 写个脚本把 LoRA 权重合并导出成 ONNX。").1);
-
-        let ops = make_req("重启一下恩金克斯再看一下普罗米修斯的监控面板", VoiceWorkflowMode::Dictate, None);
-        assert!(!finalize_llm_output(&ops, "重启一下 Nginx，再看一下 Prometheus 的监控面板。").1);
-    }
-
-    #[test]
-    fn strips_unclosed_think_blocks_and_echoed_tags() {
-        assert_eq!(strip_think_blocks("<think>still thinking without end"), "");
-        assert_eq!(strip_think_blocks("<transcript>今天下午三点开会。</transcript>"), "今天下午三点开会。");
-    }
-}
+#[path = "polish_prompt_tests.rs"]
+mod tests;
