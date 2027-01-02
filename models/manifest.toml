@@ -2,7 +2,7 @@ schema_version = 1
 
 [[models]]
 id = "tinyasr-zh"
-display_name = "TinyASR 中文 (INT4 · Apache-2.0)"
+display_name = "TinyASR 中文 (INT4)"
 engine_family = "tinyasr"
 kind = "asr"
 quantization = "int4"
@@ -14,7 +14,7 @@ languages = ["zh"]
 
 [[models]]
 id = "tinyasr-en"
-display_name = "TinyASR 英文/俄/乌 (INT4 · Apache-2.0)"
+display_name = "TinyASR 英文/俄/乌 (INT4)"
 engine_family = "tinyasr"
 kind = "asr"
 quantization = "int4"
@@ -26,7 +26,7 @@ languages = ["en"]
 
 [[models]]
 id = "tinyasr-yue"
-display_name = "TinyASR 粤语 (INT4 · Apache-2.0)"
+display_name = "TinyASR 粤语 (INT4)"
 engine_family = "tinyasr"
 kind = "asr"
 quantization = "int4"
@@ -38,7 +38,7 @@ languages = ["yue"]
 
 [[models]]
 id = "qwen3-asr-0.6b"
-display_name = "Qwen3-ASR 0.6B (Q8_0 · Fast)"
+display_name = "Qwen3-ASR 0.6B (Q8_0)"
 engine_family = "qwen3-asr"
 kind = "asr"
 quantization = "int8"
@@ -50,7 +50,7 @@ languages = ["zh", "en", "ja", "ko", "yue"]
 
 [[models]]
 id = "qwen3-asr-1.7b"
-display_name = "Qwen3-ASR 1.7B (Q8_0 · Pro)"
+display_name = "Qwen3-ASR 1.7B (Q8_0)"
 engine_family = "qwen3-asr"
 kind = "asr"
 quantization = "int8"
@@ -62,7 +62,7 @@ languages = ["zh", "en", "ja", "ko", "yue", "de", "fr", "es"]
 
 [[models]]
 id = "voxdock-polish-qwen3-0.6b"
-display_name = "VoxDock 润色 Qwen3 0.6B (Q6_K · 推荐)"
+display_name = "VoxDock Polish 0.6B (Q6_K)"
 engine_family = "qwen3-llm"
 kind = "llm"
 quantization = "int8"
@@ -74,7 +74,7 @@ languages = ["zh", "en", "ja", "ko"]
 
 [[models]]
 id = "voxdock-polish-qwen3-1.7b"
-display_name = "VoxDock 润色 Qwen3 1.7B (Q6_K · 高精)"
+display_name = "VoxDock Polish 1.7B (Q6_K)"
 engine_family = "qwen3-llm"
 kind = "llm"
 quantization = "int8"

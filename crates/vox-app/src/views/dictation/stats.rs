@@ -101,7 +101,7 @@ fn stat_card(
 
 pub fn short_llm_name(model_id: &str) -> &'static str {
     match model_id {
-        "voxdock-polish-qwen3-1.7b" | "qwen3-1.7b-polish" => "Qwen3 1.7B 微调",
-        _ => "Qwen3 0.6B 微调",
+        "voxdock-polish-qwen3-1.7b" | "qwen3-1.7b-polish" => "VoxDock Polish 1.7B",
+        _ => "VoxDock Polish 0.6B",
     }
 }

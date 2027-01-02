@@ -196,16 +196,16 @@ rail-settings = 设置
 voices-composer-hint = 使用当前音色生成语音，或粘贴文本后点击右侧蓝色按钮开始合成…
 voices-stream-title = 最近语音记录
 
-models-dual-runtime-title = ASR + 自定义润色微调 LLM
+models-dual-runtime-title = ASR + 本地 AI 润色
 models-status-running = 运行中
 models-status-standby = 待命
 models-btn-preload-both = 预热当前 ASR
 models-section-asr = 语音识别模型（TinyASR / Qwen3-ASR）
-models-section-asr-hint = 支持超轻量 TinyASR（Apache-2.0，内置 Silero VAD）与高精度 Qwen3-ASR 0.6B / 1.7B，独立子进程运行。
+models-section-asr-hint = 支持超轻量 TinyASR（内置 Silero VAD）与高精度 Qwen3-ASR 0.6B / 1.7B，独立子进程运行。
 models-section-tts = 语音合成与克隆模型（TTS）
 models-section-tts-hint = 负责文本朗读、配音与零样本声音克隆，独立子进程运行，可与 ASR 同时常驻。
-models-section-llm = 自定义润色微调模型（Qwen3-0.6B / 1.7B GGUF）
-models-section-llm-hint = 已移除内置规则引擎与直连基座模型；请将自行微调导出的 .gguf 与 tokenizer.json 放入对应模型目录后开启精修，未放置权重时直出 ASR 原文。
+models-section-llm = 本地 AI 润色模型（Qwen3 0.6B / 1.7B）
+models-section-llm-hint = 纯本地离线运行，负责自动去口水词、纠错与标点排版；下载模型后开启精修，未就绪时直出 ASR 原文。
 settings-runtime-title = 运行与交互策略
 settings-shake-mouse = 晃鼠呼出悬浮球
 settings-floating-orb = 显示悬浮球
@@ -257,7 +257,8 @@ onboarding-btn-finish = 进入 VoxDock
 
 onboarding-step-welcome = 欢迎
 onboarding-step-permissions = 系统权限
-onboarding-step-models = 模型下载
+onboarding-step-models = 语音模型
+onboarding-step-polish = 润色模型
 onboarding-step-ready = 开始使用
 
 onboarding-welcome-title = 欢迎使用 VoxDock
@@ -286,6 +287,19 @@ onboarding-perm-win-open-mic = 打开麦克风设置
 onboarding-models-title = 下载离线语音模型
 onboarding-models-subtitle = 选择一套本地语音识别模型立即下载，或直接跳过稍后在“模型中心”配置。
 onboarding-models-skip-hint = 提示：TinyASR 体积小、启动最快；Qwen3-ASR 精度更高。可随时跳过并稍后下载。
+
+onboarding-polish-title = 配置本地 AI 润色
+onboarding-polish-subtitle = 可选开启本地小模型精修，自动去除口水词、修正术语并补全标点；关闭或未下载时直出原文。
+onboarding-polish-toggle-label = 启用 AI 润色排版
+onboarding-polish-toggle-desc = 听写结束后自动在本地完成口语纠错与标点整理，全程离线运行。
+onboarding-polish-skip-hint = 提示：润色模型为可选项，可现在下载并开启，也可跳过稍后在“模型中心”配置。
+
+polish-card-desc = 本地离线去口水词、自动纠错与标点排版
+polish-card-status-ready = 已就绪
+polish-card-status-missing = 未下载
+polish-card-status-off = 已关闭
+polish-card-missing-hint = 当前所选模型尚未下载，听写将暂以原文直出
+polish-card-go-models = 前往下载
 
 onboarding-ready-title = 一切准备就绪
 onboarding-ready-subtitle = 现在可以在任意输入框按下全局快捷键开始听写，也可以随时开启桌面悬浮球。

@@ -26,7 +26,7 @@ impl WorkbenchShell {
     pub fn on_onboarding_step(&mut self, step: OnboardingStep, cx: &mut Context<Self>) {
         if step == OnboardingStep::Permissions {
             self.state.refresh_permissions();
-        } else if step == OnboardingStep::Models {
+        } else if matches!(step, OnboardingStep::Models | OnboardingStep::Polish) {
             self.state.refresh_weights_inspection();
         }
         self.state.onboarding_step = step;

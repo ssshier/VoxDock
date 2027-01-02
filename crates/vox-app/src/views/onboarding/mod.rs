@@ -1,4 +1,5 @@
 mod perm_helper;
+mod step_polish;
 mod steps_intro;
 mod steps_setup;
 
@@ -26,6 +27,9 @@ pub fn render_onboarding_overlay(
         }
         OnboardingStep::Models => {
             steps_setup::render_models_step(state, i18n, palette, cx).into_any_element()
+        }
+        OnboardingStep::Polish => {
+            step_polish::render_polish_step(state, i18n, palette, cx).into_any_element()
         }
         OnboardingStep::Ready => {
             steps_setup::render_ready_step(state, i18n, palette, cx).into_any_element()

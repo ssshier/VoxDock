@@ -89,7 +89,6 @@ fn render_model_group_card(
                     .as_ref()
                     .filter(|s| s.loaded)
                     .map(|s| s.model_id.as_str())
-                    .or(Some(state.settings.active_llm_model.as_str()))
             })
             .flatten(),
     };

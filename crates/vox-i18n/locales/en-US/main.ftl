@@ -196,16 +196,16 @@ rail-settings = Setup
 voices-composer-hint = Generate speech with the active voice, or paste text and click the blue button…
 voices-stream-title = Recent Activity
 
-models-dual-runtime-title = ASR + Custom Fine-Tuned Polish LLM
+models-dual-runtime-title = ASR + Local AI Polish
 models-status-running = Running
 models-status-standby = Standby
 models-btn-preload-both = Warm Up Active ASR
 models-section-asr = Speech Recognition (TinyASR / Qwen3-ASR)
-models-section-asr-hint = Choose ultra-lightweight TinyASR (Apache-2.0, built-in Silero VAD) or high-accuracy Qwen3-ASR 0.6B / 1.7B in an isolated worker.
+models-section-asr-hint = Choose ultra-lightweight TinyASR (built-in Silero VAD) or high-accuracy Qwen3-ASR 0.6B / 1.7B in an isolated worker.
 models-section-tts = Speech Synthesis & Cloning (TTS)
 models-section-tts-hint = Powers read-aloud, dubbing, and zero-shot voice cloning in a dedicated worker alongside ASR.
-models-section-llm = Custom Fine-Tuned Polish Models (Qwen3-0.6B / 1.7B GGUF)
-models-section-llm-hint = Built-in rule engine and stock base GGUF are removed. Place your fine-tuned .gguf and tokenizer.json into the model directory; otherwise raw ASR text is output directly.
+models-section-llm = Local AI Polish Models (Qwen3 0.6B / 1.7B)
+models-section-llm-hint = Runs 100% locally to remove fillers, fix errors, and format punctuation; falls back to raw ASR text when weights are not ready.
 settings-runtime-title = Runtime & Interaction
 settings-shake-mouse = Shake-Mouse Floating Orb
 settings-floating-orb = Floating Orb
@@ -257,7 +257,8 @@ onboarding-btn-finish = Enter VoxDock
 
 onboarding-step-welcome = Welcome
 onboarding-step-permissions = Permissions
-onboarding-step-models = Models
+onboarding-step-models = Speech
+onboarding-step-polish = Polish
 onboarding-step-ready = Ready
 
 onboarding-welcome-title = Welcome to VoxDock
@@ -286,6 +287,19 @@ onboarding-perm-win-open-mic = Open Microphone Settings
 onboarding-models-title = Download Offline Models
 onboarding-models-subtitle = Pick a speech model to download now, or skip and configure anytime in Models.
 onboarding-models-skip-hint = Tip: TinyASR is ultra-fast and compact; Qwen3-ASR offers higher accuracy. You can skip this step.
+
+onboarding-polish-title = Configure Local AI Polish
+onboarding-polish-subtitle = Optionally enable a local small LLM to remove fillers, fix terms, and add punctuation. Falls back to raw ASR text when off or not downloaded.
+onboarding-polish-toggle-label = Enable AI Polish & Formatting
+onboarding-polish-toggle-desc = Automatically cleans up dictated speech locally right after recognition.
+onboarding-polish-skip-hint = Tip: AI polish is optional. Download and enable now, or configure anytime in Models.
+
+polish-card-desc = Offline filler removal, error correction & punctuation
+polish-card-status-ready = Ready
+polish-card-status-missing = Not Downloaded
+polish-card-status-off = Off
+polish-card-missing-hint = Selected model is not downloaded yet; outputting raw ASR text
+polish-card-go-models = Download
 
 onboarding-ready-title = You're All Set
 onboarding-ready-subtitle = Press your global hotkey in any text field to dictate, or enable the floating orb for one-click recording.

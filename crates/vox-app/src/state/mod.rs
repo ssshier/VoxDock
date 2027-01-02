@@ -46,18 +46,26 @@ pub enum OnboardingStep {
     Welcome,
     Permissions,
     Models,
+    Polish,
     Ready,
 }
 
 impl OnboardingStep {
-    pub const ALL: [Self; 4] = [Self::Welcome, Self::Permissions, Self::Models, Self::Ready];
+    pub const ALL: [Self; 5] = [
+        Self::Welcome,
+        Self::Permissions,
+        Self::Models,
+        Self::Polish,
+        Self::Ready,
+    ];
 
     pub const fn index(self) -> usize {
         match self {
             Self::Welcome => 0,
             Self::Permissions => 1,
             Self::Models => 2,
-            Self::Ready => 3,
+            Self::Polish => 3,
+            Self::Ready => 4,
         }
     }
 
@@ -66,6 +74,7 @@ impl OnboardingStep {
             Self::Welcome => "onboarding-step-welcome",
             Self::Permissions => "onboarding-step-permissions",
             Self::Models => "onboarding-step-models",
+            Self::Polish => "onboarding-step-polish",
             Self::Ready => "onboarding-step-ready",
         }
     }
@@ -74,7 +83,8 @@ impl OnboardingStep {
         match self {
             Self::Welcome => Some(Self::Permissions),
             Self::Permissions => Some(Self::Models),
-            Self::Models => Some(Self::Ready),
+            Self::Models => Some(Self::Polish),
+            Self::Polish => Some(Self::Ready),
             Self::Ready => None,
         }
     }
@@ -84,7 +94,8 @@ impl OnboardingStep {
             Self::Welcome => None,
             Self::Permissions => Some(Self::Welcome),
             Self::Models => Some(Self::Permissions),
-            Self::Ready => Some(Self::Models),
+            Self::Polish => Some(Self::Models),
+            Self::Ready => Some(Self::Polish),
         }
     }
 }
@@ -294,6 +305,7 @@ impl WorkbenchState {
                         Some(vox_core::ModelKind::Llm) => {
                             self.settings.active_llm_model = model_id;
                             self.settings.llm_weights_dir = Some(dir_str);
+                            self.settings.polish.enabled = true;
                             self.refresh_llm_inspection();
                         }
                         _ => {

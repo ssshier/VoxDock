@@ -96,14 +96,34 @@ impl WorkbenchShell {
             .map(DesktopRuntime::drain_events)
             .unwrap_or_default();
         let mut reload_history = false;
+        let mut llm_download_succeeded = false;
         for ev in events {
             if matches!(ev, vox_engine::EngineEvent::DictationCompleted { .. }) {
                 self.overlay_flash_until = Some(Instant::now() + Duration::from_millis(650));
+            }
+            if let vox_engine::EngineEvent::ModelDownloadFinished {
+                ref model_id,
+                target_dir: Some(_),
+                error: None,
+            } = ev
+                && vox_models::manifest::ModelManifest::bundled()
+                    .ok()
+                    .and_then(|m| m.find(model_id).map(|s| s.kind))
+                    == Some(vox_core::ModelKind::Llm)
+            {
+                llm_download_succeeded = true;
             }
             if self.state.apply_engine_event(ev) {
                 reload_history = true;
             }
             dirty = true;
+        }
+
+        if llm_download_succeeded {
+            self.persist_settings();
+            if let Some(ref rt) = self.runtime {
+                rt.reload_active_llm();
+            }
         }
 
         if reload_history && let Some(ref rt) = self.runtime {
