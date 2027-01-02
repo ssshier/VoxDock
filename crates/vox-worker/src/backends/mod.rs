@@ -4,6 +4,7 @@ pub mod mock;
 pub mod polish_prompt;
 pub mod qwen3_asr;
 pub mod qwen3_asr_llama;
+pub mod sidecar;
 pub mod tinyasr;
 
 use std::sync::Arc;

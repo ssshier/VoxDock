@@ -1,11 +1,11 @@
 use crate::backends::llama_server::{
-    Endpoint, apply_cuda_runtime_path, cleanup_endpoint, find_llama_server_binary,
-    http_post_bytes, http_request, prepare_endpoint,
+    apply_cuda_runtime_path, find_llama_server_binary, http_post_bytes, http_request,
 };
+use crate::backends::sidecar::{ManagedSidecar, is_worker_shutting_down, prepare_endpoint};
 use serde_json::json;
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use vox_core::{ComputeBackend, VoxError, VoxErrorKind, VoxResult};
@@ -15,8 +15,7 @@ use vox_core::{ComputeBackend, VoxError, VoxErrorKind, VoxResult};
 /// macOS/Linux, localhost TCP + `CREATE_NO_WINDOW` on Windows) so macOS Metal and Windows
 /// CUDA/Vulkan work out of the box with a single official GGUF format.
 pub struct LlamaServerAsrEngine {
-    child: Child,
-    endpoint: Endpoint,
+    sidecar: ManagedSidecar,
     backend_label: String,
     effective_compute: ComputeBackend,
 }
@@ -60,6 +59,10 @@ impl LlamaServerAsrEngine {
         let mut first_err: Option<String> = None;
         let mut last_err = String::from("unknown error");
         for (layers, args, tier_label, eff_compute) in plans {
+            if is_worker_shutting_down() {
+                last_err = "worker shutting down".into();
+                break;
+            }
             match Self::spawn_and_wait(
                 &bin,
                 model_gguf,
@@ -139,8 +142,12 @@ impl LlamaServerAsrEngine {
         })
         .to_string();
 
-        if let Ok((200, resp_body)) =
-            http_request(&self.endpoint, "POST", "/v1/chat/completions", Some(&chat_body))
+        if let Ok((200, resp_body)) = http_request(
+            self.sidecar.endpoint(),
+            "POST",
+            "/v1/chat/completions",
+            Some(&chat_body),
+        )
             && let Ok(parsed) = serde_json::from_str::<serde_json::Value>(&resp_body)
             && let Some(content) = parsed
                 .get("choices")
@@ -157,7 +164,7 @@ impl LlamaServerAsrEngine {
         let multipart = build_audio_multipart(boundary, &wav_bytes);
         let content_type = format!("multipart/form-data; boundary={boundary}");
         let (status, resp_body) = http_post_bytes(
-            &self.endpoint,
+            self.sidecar.endpoint(),
             "/v1/audio/transcriptions",
             &content_type,
             &multipart,
@@ -210,29 +217,21 @@ impl LlamaServerAsrEngine {
             .stdout(Stdio::null())
             .stderr(Stdio::piped());
 
-        let mut child = cmd.spawn().map_err(|e| format!("spawn failed: {e}"))?;
-        let stderr_tail = spawn_stderr_tail_drain(child.stderr.take());
+        let mut sidecar = ManagedSidecar::spawn(cmd, endpoint)?;
+        let stderr_tail = spawn_stderr_tail_drain(sidecar.take_stderr());
         let deadline = Instant::now() + Duration::from_secs(30);
         while Instant::now() < deadline {
-            if let Ok(Some(exit)) = child.try_wait() {
-                cleanup_endpoint(&endpoint);
-                std::thread::sleep(Duration::from_millis(10));
-                let detail = read_stderr_tail(&stderr_tail);
-                return Err(if detail.is_empty() {
-                    format!("exited early with {exit}")
-                } else {
-                    format!("exited early with {exit}: {detail}")
-                });
+            if is_worker_shutting_down() {
+                return Err("worker shutting down".into());
             }
-            if let Ok((200, _)) = http_request(&endpoint, "GET", "/health", None) {
-                tracing::info!(
-                    "loaded Qwen3-ASR GGUF via {label} ({}, mmproj={})",
-                    model_gguf.display(),
-                    mmproj_gguf.display()
-                );
+            if let Ok(Some(exit)) = sidecar.try_wait() {
+                std::thread::sleep(Duration::from_millis(10));
+                return Err(append_detail(format!("exited early with {exit}"), &stderr_tail));
+            }
+            if let Ok((200, _)) = http_request(sidecar.endpoint(), "GET", "/health", None) {
+                tracing::info!("loaded Qwen3-ASR GGUF via {label} ({})", model_gguf.display());
                 return Ok(Self {
-                    child,
-                    endpoint,
+                    sidecar,
                     backend_label: label.to_string(),
                     effective_compute,
                 });
@@ -240,24 +239,13 @@ impl LlamaServerAsrEngine {
             std::thread::sleep(Duration::from_millis(20));
         }
 
-        let _ = child.kill();
-        let _ = child.wait();
-        cleanup_endpoint(&endpoint);
-        let detail = read_stderr_tail(&stderr_tail);
-        Err(if detail.is_empty() {
-            "health check timed out after 30s".into()
-        } else {
-            format!("health check timed out after 30s: {detail}")
-        })
+        Err(append_detail("health check timed out after 30s".into(), &stderr_tail))
     }
 }
 
-impl Drop for LlamaServerAsrEngine {
-    fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
-        cleanup_endpoint(&self.endpoint);
-    }
+fn append_detail(base: String, tail: &Arc<Mutex<Vec<u8>>>) -> String {
+    let detail = read_stderr_tail(tail);
+    if detail.is_empty() { base } else { format!("{base}: {detail}") }
 }
 
 /// Locates a `(model.gguf, mmproj.gguf)` pair inside `dir`, preferring official `Q8_0` weights

@@ -1,29 +1,24 @@
+use crate::backends::sidecar::{
+    Endpoint, ManagedSidecar, is_worker_shutting_down, prepare_endpoint,
+};
 use serde_json::json;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 use vox_core::{ComputeBackend, VoxError, VoxErrorKind, VoxResult};
 
 #[cfg(unix)]
 use std::os::unix::net::UnixStream;
 #[cfg(not(unix))]
-use std::net::{TcpListener, TcpStream};
-
-pub(crate) enum Endpoint {
-    #[cfg(unix)]
-    Unix(PathBuf),
-    #[cfg(not(unix))]
-    Tcp(u16),
-}
+use std::net::TcpStream;
 
 /// High-throughput local GGUF engine backed by a managed `llama-server` sidecar.
 /// Uses Unix domain sockets on macOS/Linux (zero TCP port / firewall overhead)
 /// and localhost TCP on Windows, with Metal/CUDA FlashAttention, KV prefix reuse,
 /// and N-gram prompt-lookup speculative decoding.
 pub struct LlamaServerEngine {
-    child: Child,
-    endpoint: Endpoint,
+    sidecar: ManagedSidecar,
     backend_label: String,
     effective_compute: ComputeBackend,
 }
@@ -77,6 +72,9 @@ impl LlamaServerEngine {
         }
 
         for (layers, args, tier_label, eff_compute) in plans {
+            if is_worker_shutting_down() {
+                return None;
+            }
             if let Ok(engine) =
                 Self::spawn_and_wait(&bin, gguf_path, layers, args, tier_label, eff_compute)
             {
@@ -107,7 +105,8 @@ impl LlamaServerEngine {
         })
         .to_string();
 
-        let (status, resp_body) = http_request(&self.endpoint, "POST", "/completion", Some(&body))?;
+        let (status, resp_body) =
+            http_request(self.sidecar.endpoint(), "POST", "/completion", Some(&body))?;
         if status != 200 {
             return Err(VoxError::new(
                 VoxErrorKind::WorkerCrashed,
@@ -153,18 +152,19 @@ impl LlamaServerEngine {
             .stdout(Stdio::null())
             .stderr(Stdio::null());
 
-        let mut child = cmd.spawn().map_err(|e| format!("spawn failed: {e}"))?;
+        let mut sidecar = ManagedSidecar::spawn(cmd, endpoint)?;
         let deadline = Instant::now() + Duration::from_secs(15);
         while Instant::now() < deadline {
-            if let Ok(Some(exit)) = child.try_wait() {
-                cleanup_endpoint(&endpoint);
+            if is_worker_shutting_down() {
+                return Err("worker shutting down".into());
+            }
+            if let Ok(Some(exit)) = sidecar.try_wait() {
                 return Err(format!("exited early with {exit}"));
             }
-            if let Ok((200, _)) = http_request(&endpoint, "GET", "/health", None) {
+            if let Ok((200, _)) = http_request(sidecar.endpoint(), "GET", "/health", None) {
                 tracing::info!("loaded GGUF polisher via {label} ({})", bin.display());
                 return Ok(Self {
-                    child,
-                    endpoint,
+                    sidecar,
                     backend_label: label.to_string(),
                     effective_compute,
                 });
@@ -172,18 +172,7 @@ impl LlamaServerEngine {
             std::thread::sleep(Duration::from_millis(15));
         }
 
-        let _ = child.kill();
-        let _ = child.wait();
-        cleanup_endpoint(&endpoint);
         Err("health check timed out after 15s".into())
-    }
-}
-
-impl Drop for LlamaServerEngine {
-    fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
-        cleanup_endpoint(&self.endpoint);
     }
 }
 
@@ -199,43 +188,6 @@ pub(crate) fn apply_cuda_runtime_path(cmd: &mut Command) {
         )
     {
         cmd.env("PATH", aug_path);
-    }
-}
-
-pub(crate) fn prepare_endpoint() -> Result<(Endpoint, Vec<String>), String> {
-    #[cfg(unix)]
-    {
-        let short_id = &uuid::Uuid::new_v4().simple().to_string()[..8];
-        let sock = PathBuf::from(format!("/tmp/vd-llama-{}-{short_id}.sock", std::process::id()));
-        let _ = std::fs::remove_file(&sock);
-        let sock_str = sock.to_string_lossy().to_string();
-        Ok((Endpoint::Unix(sock), vec!["--host".into(), sock_str]))
-    }
-    #[cfg(not(unix))]
-    {
-        let listener =
-            TcpListener::bind("127.0.0.1:0").map_err(|e| format!("bind free port failed: {e}"))?;
-        let port = listener
-            .local_addr()
-            .map_err(|e| format!("local_addr failed: {e}"))?
-            .port();
-        drop(listener);
-        Ok((
-            Endpoint::Tcp(port),
-            vec!["--host".into(), "127.0.0.1".into(), "--port".into(), port.to_string()],
-        ))
-    }
-}
-
-pub(crate) fn cleanup_endpoint(endpoint: &Endpoint) {
-    #[cfg(unix)]
-    {
-        let Endpoint::Unix(path) = endpoint;
-        let _ = std::fs::remove_file(path);
-    }
-    #[cfg(not(unix))]
-    {
-        let _ = endpoint;
     }
 }
 
