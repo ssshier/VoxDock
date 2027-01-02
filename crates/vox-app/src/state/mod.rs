@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use vox_core::{
     AppSettings, DictationMode, DictationStats, HotwordEntry, LevelMeter, PolishResult,
@@ -115,7 +116,7 @@ pub struct WorkbenchState {
     pub last_elapsed_ms: Option<u64>,
     pub last_error: Option<String>,
     pub is_loading_asr: bool,
-    pub active_download: Option<DownloadProgress>,
+    pub active_downloads: HashMap<String, DownloadProgress>,
     pub asr_model_status: Option<ModelLoadStatus>,
     pub llm_model_status: Option<ModelLoadStatus>,
     pub weights_inspection: Option<WeightsInspection>,
@@ -162,7 +163,7 @@ impl WorkbenchState {
             last_elapsed_ms: None,
             last_error: None,
             is_loading_asr: false,
-            active_download: None,
+            active_downloads: HashMap::new(),
             asr_model_status: None,
             llm_model_status: None,
             weights_inspection,
@@ -228,6 +229,14 @@ impl WorkbenchState {
         self.llm_inspection = dir.map(|p| inspect_llm_weights_dir(Path::new(&p)));
     }
 
+    pub fn download_progress(&self, model_id: &str) -> Option<&DownloadProgress> {
+        self.active_downloads.get(model_id)
+    }
+
+    pub fn is_downloading(&self, model_id: &str) -> bool {
+        self.active_downloads.contains_key(model_id)
+    }
+
     pub fn dictation_stats(&self) -> DictationStats {
         DictationStats::from_records(
             self.history
@@ -285,7 +294,8 @@ impl WorkbenchState {
                 false
             }
             EngineEvent::ModelDownloadProgress(progress) => {
-                self.active_download = Some(progress);
+                self.active_downloads
+                    .insert(progress.model_id.clone(), progress);
                 false
             }
             EngineEvent::ModelDownloadFinished {
@@ -293,7 +303,7 @@ impl WorkbenchState {
                 target_dir,
                 error,
             } => {
-                self.active_download = None;
+                self.active_downloads.remove(&model_id);
                 if let Some(err) = error {
                     self.last_error = Some(err);
                 } else if let Some(dir) = target_dir {
@@ -389,5 +399,58 @@ mod tests {
         });
         assert!(needs_history_reload);
         assert_eq!(state.latest_text.as_deref(), Some("你好世界"));
+    }
+
+    #[test]
+    fn reducer_tracks_concurrent_model_downloads_independently() {
+        let mut state = WorkbenchState::new();
+        state.apply_engine_event(EngineEvent::ModelDownloadProgress(DownloadProgress {
+            model_id: "qwen3-asr-0.6b".into(),
+            file_name: "Qwen3-ASR-0.6B-Q8_0.gguf".into(),
+            downloaded_bytes: 50,
+            total_bytes: Some(100),
+            ratio: 0.5,
+        }));
+        state.apply_engine_event(EngineEvent::ModelDownloadProgress(DownloadProgress {
+            model_id: "voxdock-polish-qwen3-0.6b".into(),
+            file_name: "voxdock-polish-qwen3-0.6b-Q6_K.gguf".into(),
+            downloaded_bytes: 25,
+            total_bytes: Some(100),
+            ratio: 0.25,
+        }));
+        assert!(state.is_downloading("qwen3-asr-0.6b"));
+        assert!(state.is_downloading("voxdock-polish-qwen3-0.6b"));
+        assert_eq!(state.download_progress("qwen3-asr-0.6b").unwrap().ratio, 0.5);
+        assert_eq!(
+            state
+                .download_progress("voxdock-polish-qwen3-0.6b")
+                .unwrap()
+                .ratio,
+            0.25
+        );
+
+        // Finishing one model must keep the other concurrent download intact.
+        state.apply_engine_event(EngineEvent::ModelDownloadFinished {
+            model_id: "qwen3-asr-0.6b".into(),
+            target_dir: Some(PathBuf::from("/tmp/qwen3-asr-0.6b")),
+            error: None,
+        });
+        assert!(!state.is_downloading("qwen3-asr-0.6b"));
+        assert!(state.is_downloading("voxdock-polish-qwen3-0.6b"));
+        assert_eq!(
+            state
+                .download_progress("voxdock-polish-qwen3-0.6b")
+                .unwrap()
+                .ratio,
+            0.25
+        );
+
+        state.apply_engine_event(EngineEvent::ModelDownloadFinished {
+            model_id: "voxdock-polish-qwen3-0.6b".into(),
+            target_dir: None,
+            error: Some("network reset".into()),
+        });
+        assert!(!state.is_downloading("voxdock-polish-qwen3-0.6b"));
+        assert_eq!(state.last_error.as_deref(), Some("network reset"));
     }
 }

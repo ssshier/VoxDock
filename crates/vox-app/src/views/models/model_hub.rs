@@ -178,18 +178,19 @@ fn render_model_group_card(
             || (kind == ModelKind::Llm
                 && spec.id == state.settings.active_llm_model
                 && state.llm_inspection.as_ref().is_some_and(|w| w.is_ready()));
-        let dl_progress = state
-            .active_download
-            .as_ref()
-            .filter(|d| d.model_id == spec.id);
+        let dl_progress = state.download_progress(&spec.id);
         let precision_label = spec.precision_slug().to_ascii_uppercase();
         let meta = if let Some(dp) = dl_progress {
-            format!(
-                "{} {} · {:.0}%",
-                i18n.t("settings-model-downloading"),
-                dp.file_name,
-                dp.ratio * 100.0
-            )
+            if dp.file_name.is_empty() {
+                format!("{} · {:.0}%", i18n.t("settings-model-downloading"), dp.ratio * 100.0)
+            } else {
+                format!(
+                    "{} {} · {:.0}%",
+                    i18n.t("settings-model-downloading"),
+                    dp.file_name,
+                    dp.ratio * 100.0
+                )
+            }
         } else if is_installed || kind == ModelKind::Llm {
             format!(
                 "{} · {} MB · {}: {}",
@@ -298,7 +299,7 @@ fn render_model_group_card(
             );
 
         if let Some(dp) = dl_progress {
-            let pct = (dp.ratio.clamp(0.0, 1.0) * 100.0).round();
+            let ratio = dp.ratio.clamp(0.02, 1.0);
             left_col = left_col.child(
                 div()
                     .w(px(220.0))
@@ -310,7 +311,7 @@ fn render_model_group_card(
                     .child(
                         div()
                             .h_full()
-                            .w(gpui_kit::relative(pct / 100.0))
+                            .w(gpui_kit::relative(ratio))
                             .rounded_full()
                             .bg(palette.accent_fill),
                     ),

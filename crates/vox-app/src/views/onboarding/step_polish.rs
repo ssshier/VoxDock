@@ -87,10 +87,7 @@ pub fn render_polish_step(
                 || (spec.id == state.settings.active_llm_model
                     && state.llm_inspection.as_ref().is_some_and(|w| w.is_ready()));
             let is_active = enabled && spec.id == state.settings.active_llm_model;
-            let dl_progress = state
-                .active_download
-                .as_ref()
-                .filter(|d| d.model_id == spec.id);
+            let dl_progress = state.download_progress(&spec.id);
             let dl_id = spec.id.clone();
             let sel_id = spec.id.clone();
 
@@ -250,7 +247,11 @@ pub fn render_polish_step(
                             div()
                                 .text_size(px(typo::CAPTION))
                                 .text_color(palette.fg_secondary)
-                                .child(format!("{} · {:.0}%", dp.file_name, pct)),
+                                .child(if dp.file_name.is_empty() {
+                                    format!("{} · {:.0}%", i18n.t("settings-model-downloading"), pct)
+                                } else {
+                                    format!("{} · {:.0}%", dp.file_name, pct)
+                                }),
                         ),
                 );
             }

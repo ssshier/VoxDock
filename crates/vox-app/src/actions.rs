@@ -207,18 +207,21 @@ impl WorkbenchShell {
     }
 
     pub fn on_download_model(&mut self, model_id: &str, cx: &mut Context<Self>) {
-        if self.state.active_download.is_some() {
+        if self.state.is_downloading(model_id) {
             return;
         }
         if let Some(ref rt) = self.runtime {
             self.state.last_error = None;
-            self.state.active_download = Some(vox_models::downloader::DownloadProgress {
-                model_id: model_id.to_string(),
-                file_name: "model.tzf".to_string(),
-                downloaded_bytes: 0,
-                total_bytes: None,
-                ratio: 0.0,
-            });
+            self.state.active_downloads.insert(
+                model_id.to_string(),
+                vox_models::downloader::DownloadProgress {
+                    model_id: model_id.to_string(),
+                    file_name: String::new(),
+                    downloaded_bytes: 0,
+                    total_bytes: None,
+                    ratio: 0.0,
+                },
+            );
             rt.download_model(model_id.to_string());
         }
         cx.notify();

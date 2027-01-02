@@ -234,7 +234,7 @@ where
         file.write_all(&buf[..n])?;
         downloaded += n as u64;
 
-        if downloaded.saturating_sub(last_reported) >= 512 * 1024 || n < buf.len() {
+        if downloaded.saturating_sub(last_reported) >= 256 * 1024 {
             last_reported = downloaded;
             let ratio = total
                 .filter(|&t| t > 0)

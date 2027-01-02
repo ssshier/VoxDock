@@ -27,10 +27,7 @@ pub fn render_models_step(
             let model_dir = vox_engine::paths::default_model_dir(&state.data_dir, &spec.id);
             let is_installed = vox_engine::paths::is_model_installed(&model_dir, spec.kind);
             let is_active = spec.id == state.settings.active_asr_model;
-            let dl_progress = state
-                .active_download
-                .as_ref()
-                .filter(|d| d.model_id == spec.id);
+            let dl_progress = state.download_progress(&spec.id);
             let dl_id = spec.id.clone();
             let sel_id = spec.id.clone();
 
@@ -187,7 +184,11 @@ pub fn render_models_step(
                             div()
                                 .text_size(px(typo::CAPTION))
                                 .text_color(palette.fg_secondary)
-                                .child(format!("{} · {:.0}%", dp.file_name, pct)),
+                                .child(if dp.file_name.is_empty() {
+                                    format!("{} · {:.0}%", i18n.t("settings-model-downloading"), pct)
+                                } else {
+                                    format!("{} · {:.0}%", dp.file_name, pct)
+                                }),
                         ),
                 );
             }

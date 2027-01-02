@@ -5,6 +5,7 @@ pub mod polish;
 pub mod rules;
 pub mod supervisor;
 
+use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use supervisor::WorkerSupervisor;
@@ -81,12 +82,13 @@ pub struct VoxEngine {
     settings: Mutex<AppSettings>,
     pub(crate) loaded_asr: Mutex<Option<(String, Option<String>)>>,
     pub(crate) loaded_llm: Mutex<Option<(String, Option<String>)>>,
+    pub(crate) in_flight_downloads: Mutex<HashSet<String>>,
     pub(crate) events: broadcast::Sender<EngineEvent>,
 }
 
 impl VoxEngine {
     pub fn new(config: VoxEngineConfig, store: VoxStore) -> Self {
-        let (events, _) = broadcast::channel(128);
+        let (events, _) = broadcast::channel(512);
         let supervisor = WorkerSupervisor::new(config.worker_binary);
         supervisor.set_runtime_env(
             config.settings.llama_server_path.clone(),
@@ -99,6 +101,7 @@ impl VoxEngine {
             settings: Mutex::new(config.settings),
             loaded_asr: Mutex::new(None),
             loaded_llm: Mutex::new(None),
+            in_flight_downloads: Mutex::new(HashSet::new()),
             events,
         }
     }
@@ -137,6 +140,21 @@ impl VoxEngine {
         if let Ok(mut guard) = self.settings.lock() {
             *guard = next;
         }
+        Ok(())
+    }
+
+    /// Atomically updates and persists settings under the settings lock so concurrent
+    /// downloads finishing at the same time never overwrite each other's active model fields.
+    pub(crate) fn mutate_settings(&self, mutate: impl FnOnce(&mut AppSettings)) -> VoxResult<()> {
+        let settings_path = paths::settings_file_path(&self.data_dir);
+        let mut guard = self
+            .settings
+            .lock()
+            .map_err(|_| VoxError::new(VoxErrorKind::Io, "settings mutex poisoned"))?;
+        mutate(&mut guard);
+        guard.save_to_file(&settings_path)?;
+        self.supervisor
+            .set_runtime_env(guard.llama_server_path.clone(), guard.cuda_path.clone());
         Ok(())
     }
 

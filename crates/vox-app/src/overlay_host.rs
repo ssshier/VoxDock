@@ -119,11 +119,8 @@ impl WorkbenchShell {
             dirty = true;
         }
 
-        if llm_download_succeeded {
-            self.persist_settings();
-            if let Some(ref rt) = self.runtime {
-                rt.reload_active_llm();
-            }
+        if llm_download_succeeded && let Some(ref rt) = self.runtime {
+            rt.reload_active_llm();
         }
 
         if reload_history && let Some(ref rt) = self.runtime {
