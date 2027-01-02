@@ -5,6 +5,7 @@ pub mod hardware;
 pub mod lifecycle;
 pub mod manifest;
 pub mod tokenizer;
+mod windows_shim;
 
 use async_trait::async_trait;
 use std::collections::HashMap;

@@ -165,7 +165,7 @@ fn resolve_llama_runtime_dir(root: &Path, explicit: Option<&Path>) -> Result<Opt
         }
     }
     if let Ok(env_bin) = std::env::var("VOXDOCK_LLAMA_SERVER") {
-        let p = PathBuf::from(env_bin.trim());
+        let p = resolve_windows_shim_for_bundle(Path::new(env_bin.trim()));
         if p.is_file()
             && let Some(parent) = p.parent()
         {
@@ -187,12 +187,46 @@ fn resolve_llama_runtime_dir(root: &Path, explicit: Option<&Path>) -> Result<Opt
             .lines()
             .map(str::trim)
             .find(|l| !l.is_empty())
-        && let Some(parent) = Path::new(first).parent()
-        && parent.join("llama-server.exe").is_file()
     {
-        return Ok(Some(parent.to_path_buf()));
+        let resolved = resolve_windows_shim_for_bundle(Path::new(first));
+        if let Some(parent) = resolved.parent()
+            && parent.join("llama-server.exe").is_file()
+        {
+            return Ok(Some(parent.to_path_buf()));
+        }
     }
     Ok(None)
+}
+
+fn resolve_windows_shim_for_bundle(path: &Path) -> PathBuf {
+    let shim_cfg = path.with_extension("shim");
+    if shim_cfg.is_file()
+        && let Ok(text) = fs::read_to_string(&shim_cfg)
+    {
+        for line in text.trim_start_matches('\u{feff}').lines() {
+            if let Some((k, v)) = line.trim().split_once('=')
+                && k.trim().eq_ignore_ascii_case("path")
+            {
+                let raw = PathBuf::from(v.trim().trim_matches('"').trim_matches('\'').trim());
+                let target = if raw.is_relative()
+                    && let Some(parent) = path.parent()
+                {
+                    parent.join(raw)
+                } else {
+                    raw
+                };
+                if target.is_file() {
+                    return target;
+                }
+            }
+        }
+    }
+    let resolved = fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    let raw = resolved.to_string_lossy();
+    if let Some(local) = raw.strip_prefix(r"\\?\") {
+        return PathBuf::from(local);
+    }
+    resolved
 }
 
 fn copy_llama_runtime(src_dir: &Path, dest_dir: &Path) -> Result<usize> {

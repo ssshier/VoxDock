@@ -1,3 +1,4 @@
+use crate::windows_shim::resolve_executable_target;
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -85,7 +86,7 @@ pub fn resolve_llama_server_path(manual: Option<&str>) -> Option<(PathBuf, bool)
     if let Some(raw) = manual.map(str::trim).filter(|s| !s.is_empty())
         && let Some(resolved) = normalize_llama_binary_candidate(Path::new(raw))
     {
-        return Some((resolved, true));
+        return Some((resolve_executable_target(&resolved), true));
     }
 
     if let Ok(env_val) = std::env::var("VOXDOCK_LLAMA_SERVER") {
@@ -93,7 +94,7 @@ pub fn resolve_llama_server_path(manual: Option<&str>) -> Option<(PathBuf, bool)
         if !trimmed.is_empty()
             && let Some(resolved) = normalize_llama_binary_candidate(Path::new(trimmed))
         {
-            return Some((resolved, false));
+            return Some((resolve_executable_target(&resolved), false));
         }
     }
 
@@ -103,7 +104,7 @@ pub fn resolve_llama_server_path(manual: Option<&str>) -> Option<(PathBuf, bool)
     {
         let sibling = dir.join(exe_name);
         if sibling.is_file() {
-            return Some((sibling, false));
+            return Some((resolve_executable_target(&sibling), false));
         }
     }
 
@@ -119,7 +120,7 @@ pub fn resolve_llama_server_path(manual: Option<&str>) -> Option<(PathBuf, bool)
     }
 
     #[cfg(target_os = "windows")]
-    if let Some(found) = discover_windows_llama_server(exe_name) {
+    if let Some(found) = crate::windows_shim::discover_windows_llama_server(exe_name) {
         return Some((found, false));
     }
 
@@ -127,59 +128,8 @@ pub fn resolve_llama_server_path(manual: Option<&str>) -> Option<(PathBuf, bool)
         for dir in std::env::split_paths(&path_var) {
             let p = dir.join(exe_name);
             if p.is_file() {
-                return Some((p, false));
+                return Some((resolve_executable_target(&p), false));
             }
-        }
-    }
-    None
-}
-
-#[cfg(target_os = "windows")]
-fn discover_windows_llama_server(exe_name: &str) -> Option<PathBuf> {
-    if let Ok(local_app_data) = std::env::var("LOCALAPPDATA") {
-        let winget_link = Path::new(&local_app_data)
-            .join("Microsoft")
-            .join("WinGet")
-            .join("Links")
-            .join(exe_name);
-        if winget_link.is_file() {
-            return Some(winget_link);
-        }
-        let packages_dir = Path::new(&local_app_data)
-            .join("Microsoft")
-            .join("WinGet")
-            .join("Packages");
-        if let Ok(entries) = std::fs::read_dir(&packages_dir) {
-            for entry in entries.flatten() {
-                let name = entry.file_name();
-                if name
-                    .to_str()
-                    .is_some_and(|n| n.to_ascii_lowercase().contains("llamacpp"))
-                {
-                    let pkg_root = entry.path();
-                    let direct = pkg_root.join(exe_name);
-                    if direct.is_file() {
-                        return Some(direct);
-                    }
-                    if let Ok(sub_entries) = std::fs::read_dir(&pkg_root) {
-                        for sub in sub_entries.flatten() {
-                            let nested = sub.path().join(exe_name);
-                            if nested.is_file() {
-                                return Some(nested);
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-    if let Ok(user_profile) = std::env::var("USERPROFILE") {
-        let scoop_shim = Path::new(&user_profile)
-            .join("scoop")
-            .join("shims")
-            .join(exe_name);
-        if scoop_shim.is_file() {
-            return Some(scoop_shim);
         }
     }
     None
