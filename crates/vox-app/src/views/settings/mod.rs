@@ -15,13 +15,29 @@ pub fn render_settings_view(
     palette: VoxPalette,
     cx: &mut Context<WorkbenchShell>,
 ) -> impl IntoElement {
-    div()
+    let mut page = div()
         .w_full()
         .min_w_0()
         .flex()
         .flex_col()
-        .gap(px(16.0))
-        .child(render_compute_card(state, i18n, palette, cx))
+        .gap(px(16.0));
+
+    if let Some(ref err) = state.last_error {
+        page = page.child(
+            div()
+                .w_full()
+                .p(px(14.0))
+                .rounded(px(12.0))
+                .bg(palette.bg_surface)
+                .border_1()
+                .border_color(palette.danger)
+                .text_size(px(typo::META))
+                .text_color(palette.recording)
+                .child(err.clone()),
+        );
+    }
+
+    page.child(render_compute_card(state, i18n, palette, cx))
         .child(render_permissions_card(state, i18n, palette, cx))
         .child(render_runtime_card(state, i18n, palette, cx))
         .child(render_onboarding_card(i18n, palette, cx))

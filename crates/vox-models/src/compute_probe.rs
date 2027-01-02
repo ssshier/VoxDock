@@ -118,12 +118,68 @@ pub fn resolve_llama_server_path(manual: Option<&str>) -> Option<(PathBuf, bool)
         }
     }
 
+    #[cfg(target_os = "windows")]
+    if let Some(found) = discover_windows_llama_server(exe_name) {
+        return Some((found, false));
+    }
+
     if let Ok(path_var) = std::env::var("PATH") {
         for dir in std::env::split_paths(&path_var) {
             let p = dir.join(exe_name);
             if p.is_file() {
                 return Some((p, false));
             }
+        }
+    }
+    None
+}
+
+#[cfg(target_os = "windows")]
+fn discover_windows_llama_server(exe_name: &str) -> Option<PathBuf> {
+    if let Ok(local_app_data) = std::env::var("LOCALAPPDATA") {
+        let winget_link = Path::new(&local_app_data)
+            .join("Microsoft")
+            .join("WinGet")
+            .join("Links")
+            .join(exe_name);
+        if winget_link.is_file() {
+            return Some(winget_link);
+        }
+        let packages_dir = Path::new(&local_app_data)
+            .join("Microsoft")
+            .join("WinGet")
+            .join("Packages");
+        if let Ok(entries) = std::fs::read_dir(&packages_dir) {
+            for entry in entries.flatten() {
+                let name = entry.file_name();
+                if name
+                    .to_str()
+                    .is_some_and(|n| n.to_ascii_lowercase().contains("llamacpp"))
+                {
+                    let pkg_root = entry.path();
+                    let direct = pkg_root.join(exe_name);
+                    if direct.is_file() {
+                        return Some(direct);
+                    }
+                    if let Ok(sub_entries) = std::fs::read_dir(&pkg_root) {
+                        for sub in sub_entries.flatten() {
+                            let nested = sub.path().join(exe_name);
+                            if nested.is_file() {
+                                return Some(nested);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if let Ok(user_profile) = std::env::var("USERPROFILE") {
+        let scoop_shim = Path::new(&user_profile)
+            .join("scoop")
+            .join("shims")
+            .join(exe_name);
+        if scoop_shim.is_file() {
+            return Some(scoop_shim);
         }
     }
     None
