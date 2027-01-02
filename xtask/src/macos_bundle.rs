@@ -232,11 +232,7 @@ fn build_release_archives(
     #[cfg(unix)]
     std::os::unix::fs::symlink("/Applications", staging_dir.join("Applications"))?;
 
-    run_cmd(
-        dist_dir,
-        "hdiutil",
-        &["create", "-volname", APP_NAME, "-srcfolder", staging_dir.to_string_lossy().as_ref(), "-ov", "-format", "UDZO", dmg_path.to_string_lossy().as_ref()],
-    )?;
+    create_dmg_from_folder(dist_dir, &staging_dir, &dmg_path)?;
     let _ = fs::remove_dir_all(&staging_dir);
 
     run_cmd(
@@ -257,6 +253,54 @@ fn build_release_archives(
     fs::write(&sums_path, sums_out.stdout)?;
 
     Ok((dmg_path, zip_path, sums_path))
+}
+
+fn create_dmg_from_folder(dist_dir: &Path, staging_dir: &Path, dmg_path: &Path) -> Result<()> {
+    let staging = staging_dir.to_string_lossy();
+    let dmg = dmg_path.to_string_lossy();
+
+    // Prefer `diskutil image create from` (macOS 26+) to eliminate `hdiutil create` deprecation
+    // warnings, while keeping `hdiutil create` fallback for older macOS releases.
+    let diskutil_supported = Command::new("diskutil")
+        .args(["image", "create", "from", "-h"])
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status()
+        .is_ok_and(|s| s.success());
+
+    if diskutil_supported {
+        return run_cmd(
+            dist_dir,
+            "diskutil",
+            &[
+                "image",
+                "create",
+                "from",
+                "--format",
+                "UDZO",
+                "--volumeName",
+                APP_NAME,
+                staging.as_ref(),
+                dmg.as_ref(),
+            ],
+        );
+    }
+
+    run_cmd(
+        dist_dir,
+        "hdiutil",
+        &[
+            "create",
+            "-volname",
+            APP_NAME,
+            "-srcfolder",
+            staging.as_ref(),
+            "-ov",
+            "-format",
+            "UDZO",
+            dmg.as_ref(),
+        ],
+    )
 }
 
 fn identity_label(identity: &str) -> String {
