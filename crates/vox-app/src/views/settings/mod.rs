@@ -26,7 +26,8 @@ pub fn render_settings_view(
         page = page.child(
             div()
                 .w_full()
-                .p(px(14.0))
+                .px(px(20.0))
+                .py(px(14.0))
                 .rounded(px(12.0))
                 .bg(palette.bg_surface)
                 .border_1()
@@ -49,7 +50,9 @@ fn render_onboarding_card(
     cx: &mut Context<WorkbenchShell>,
 ) -> impl IntoElement {
     div()
-        .p(px(20.0))
+        .w_full()
+        .px(px(20.0))
+        .py(px(16.0))
         .rounded(px(18.0))
         .bg(palette.bg_surface)
         .border_1()
@@ -80,13 +83,15 @@ fn render_onboarding_card(
                         .child(i18n.t("settings-onboarding-hint")),
                 ),
         )
-        .child(render_secondary_button(
-            "btn-settings-reopen-onboarding",
-            i18n.t("settings-onboarding-reopen"),
-            Some("icons/sparkles.svg"),
-            palette,
-            cx.listener(|this, _, _, cx| this.on_open_onboarding(cx)),
-        ))
+        .child(
+            div().flex_shrink_0().child(render_secondary_button(
+                "btn-settings-reopen-onboarding",
+                i18n.t("settings-onboarding-reopen"),
+                Some("icons/sparkles.svg"),
+                palette,
+                cx.listener(|this, _, _, cx| this.on_open_onboarding(cx)),
+            )),
+        )
 }
 
 fn render_runtime_card(
@@ -96,7 +101,9 @@ fn render_runtime_card(
     cx: &mut Context<WorkbenchShell>,
 ) -> impl IntoElement {
     div()
-        .p(px(20.0))
+        .w_full()
+        .px(px(20.0))
+        .py(px(16.0))
         .rounded(px(18.0))
         .bg(palette.bg_surface)
         .border_1()
@@ -113,13 +120,15 @@ fn render_runtime_card(
                 .text_color(palette.fg_primary)
                 .child(i18n.t("settings-runtime-title")),
         )
-        .child(render_native_switch(
-            "btn-toggle-floating-orb",
-            state.orb_visible,
-            Some(i18n.t("settings-floating-orb")),
-            palette,
-            cx.listener(|this, _, _, cx| this.on_toggle_floating_orb(cx)),
-        ))
+        .child(
+            div().flex_shrink_0().child(render_native_switch(
+                "btn-toggle-floating-orb",
+                state.orb_visible,
+                Some(i18n.t("settings-floating-orb")),
+                palette,
+                cx.listener(|this, _, _, cx| this.on_toggle_floating_orb(cx)),
+            )),
+        )
 }
 
 fn render_permissions_card(
@@ -149,30 +158,78 @@ fn render_permissions_card(
         ),
     ];
 
-    let mut list = div()
+    let mut card = div()
         .w_full()
-        .rounded(px(14.0))
-        .bg(palette.bg_canvas)
+        .rounded(px(18.0))
+        .bg(palette.bg_surface)
         .border_1()
         .border_color(palette.border_subtle)
+        .shadow_sm()
+        .overflow_hidden()
         .flex()
-        .flex_col();
+        .flex_col()
+        .child(
+            div()
+                .w_full()
+                .px(px(20.0))
+                .py(px(14.0))
+                .flex()
+                .items_center()
+                .justify_between()
+                .gap(px(12.0))
+                .child(
+                    div()
+                        .text_size(px(typo::SECTION_TITLE))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(palette.fg_primary)
+                        .child(i18n.t("settings-perm-title")),
+                )
+                .child(
+                    div()
+                        .flex_shrink_0()
+                        .flex()
+                        .items_center()
+                        .gap(px(8.0))
+                        .when(cfg!(target_os = "macos"), |el| {
+                            el.child(render_secondary_button(
+                                "btn-settings-reveal-app",
+                                i18n.t("onboarding-perm-btn-reveal"),
+                                None,
+                                palette,
+                                cx.listener(|this, _, _, cx| {
+                                    this.on_reveal_app_in_finder(cx);
+                                }),
+                            ))
+                        })
+                        .child(render_secondary_button(
+                            "btn-recheck-perms",
+                            i18n.t("settings-perm-recheck"),
+                            None,
+                            palette,
+                            cx.listener(|this, _, _, cx| {
+                                this.on_recheck_permissions(cx);
+                            }),
+                        )),
+                ),
+        );
 
-    for (idx, (id, label, status, target)) in rows.into_iter().enumerate() {
+    for (id, label, status, target) in rows {
         let (badge_label, color) = match status {
             PermissionState::Granted => (i18n.t("settings-perm-granted"), palette.success),
             PermissionState::Missing => (i18n.t("settings-perm-missing"), palette.warning),
             PermissionState::NotApplicable => (i18n.t("settings-perm-na"), palette.fg_muted),
         };
-        list = list.child(
+        card = card.child(
             div()
                 .w_full()
-                .px(px(14.0))
+                .px(px(20.0))
                 .py(px(11.0))
-                .when(idx > 0, |el| el.border_t_1().border_color(palette.border_subtle))
+                .border_t_1()
+                .border_color(palette.border_subtle)
                 .flex()
                 .items_center()
                 .justify_between()
+                .gap(px(12.0))
                 .child(
                     div()
                         .text_size(px(typo::UI))
@@ -182,6 +239,7 @@ fn render_permissions_card(
                 )
                 .child(
                     div()
+                        .flex_shrink_0()
                         .flex()
                         .items_center()
                         .gap(px(8.0))
@@ -221,55 +279,5 @@ fn render_permissions_card(
         );
     }
 
-    div()
-        .p(px(20.0))
-        .rounded(px(18.0))
-        .bg(palette.bg_surface)
-        .border_1()
-        .border_color(palette.border_subtle)
-        .shadow_sm()
-        .flex()
-        .flex_col()
-        .gap(px(14.0))
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .justify_between()
-                .gap(px(8.0))
-                .child(
-                    div()
-                        .text_size(px(typo::SECTION_TITLE))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(palette.fg_primary)
-                        .child(i18n.t("settings-perm-title")),
-                )
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(8.0))
-                        .when(cfg!(target_os = "macos"), |el| {
-                            el.child(render_secondary_button(
-                                "btn-settings-reveal-app",
-                                i18n.t("onboarding-perm-btn-reveal"),
-                                None,
-                                palette,
-                                cx.listener(|this, _, _, cx| {
-                                    this.on_reveal_app_in_finder(cx);
-                                }),
-                            ))
-                        })
-                        .child(render_secondary_button(
-                            "btn-recheck-perms",
-                            i18n.t("settings-perm-recheck"),
-                            None,
-                            palette,
-                            cx.listener(|this, _, _, cx| {
-                                this.on_recheck_permissions(cx);
-                            }),
-                        )),
-                ),
-        )
-        .child(list)
+    card
 }

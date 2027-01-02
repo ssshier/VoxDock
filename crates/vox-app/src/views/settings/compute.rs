@@ -60,23 +60,143 @@ pub fn render_compute_card(
     let (llm_badge, llm_color) =
         format_runtime_pill(state.llm_model_status.as_ref(), false, i18n, palette);
 
-    let status_list = div()
-        .w_full()
-        .rounded(px(14.0))
-        .bg(palette.bg_canvas)
+    let gpu_choice = if cfg!(target_os = "macos") {
+        (Some(ComputeBackend::Metal), "Metal".to_string())
+    } else {
+        (Some(ComputeBackend::Cuda), "CUDA".to_string())
+    };
+    let mode_options = [
+        ("auto", None, i18n.t("settings-compute-mode-auto")),
+        ("gpu", gpu_choice.0, gpu_choice.1),
+        (
+            "cpu",
+            Some(ComputeBackend::Cpu),
+            i18n.t("settings-compute-mode-cpu"),
+        ),
+    ];
+
+    let mut mode_segmented = div()
+        .flex_shrink_0()
+        .p(px(3.0))
+        .rounded(px(10.0))
+        .bg(palette.control_track)
         .border_1()
         .border_color(palette.border_subtle)
+        .flex()
+        .items_center()
+        .gap(px(2.0));
+    for (id, target_backend, label) in mode_options {
+        let active = state.settings.preferred_backend == target_backend;
+        mode_segmented = mode_segmented.child(
+            div()
+                .id(SharedString::from(format!("btn-compute-mode-{id}")))
+                .h(px(26.0))
+                .px(px(12.0))
+                .rounded(px(7.0))
+                .flex()
+                .items_center()
+                .cursor_pointer()
+                .bg(if active {
+                    palette.bg_surface
+                } else {
+                    palette.control_track
+                })
+                .when(active, |el| el.shadow_sm())
+                .text_size(px(typo::CAPTION))
+                .font_weight(if active {
+                    FontWeight::SEMIBOLD
+                } else {
+                    FontWeight::MEDIUM
+                })
+                .text_color(if active {
+                    palette.fg_primary
+                } else {
+                    palette.fg_secondary
+                })
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.on_set_preferred_backend(target_backend, cx);
+                }))
+                .child(label),
+        );
+    }
+
+    let llama_row = render_path_config_row(
+        "llama-server",
+        i18n.t("settings-compute-llama-label"),
+        env.llama_server_effective
+            .as_ref()
+            .map(|p| p.to_string_lossy().into_owned()),
+        env.llama_server_is_manual,
+        state.settings.llama_server_path.is_some(),
+        i18n.t("settings-compute-path-not-found"),
+        i18n,
+        palette,
+        cx.listener(|this, _, _, cx| this.on_paste_llama_server_path(cx)),
+        cx.listener(|this, _, _, cx| this.on_clear_llama_server_path(cx)),
+    );
+
+    let cuda_row = (!cfg!(target_os = "macos")).then(|| {
+        render_path_config_row(
+            "cuda-path",
+            i18n.t("settings-compute-cuda-path-label"),
+            env.cuda_path_effective
+                .as_ref()
+                .map(|p| p.to_string_lossy().into_owned()),
+            env.cuda_path_is_manual,
+            state.settings.cuda_path.is_some(),
+            i18n.t("settings-compute-path-not-found"),
+            i18n,
+            palette,
+            cx.listener(|this, _, _, cx| this.on_paste_cuda_path(cx)),
+            cx.listener(|this, _, _, cx| this.on_clear_cuda_path(cx)),
+        )
+    });
+
+    div()
+        .w_full()
+        .rounded(px(18.0))
+        .bg(palette.bg_surface)
+        .border_1()
+        .border_color(palette.border_subtle)
+        .shadow_sm()
+        .overflow_hidden()
         .flex()
         .flex_col()
         .child(
             div()
                 .w_full()
-                .px(px(14.0))
-                .py(px(11.0))
+                .px(px(20.0))
+                .py(px(14.0))
                 .flex()
                 .items_center()
                 .justify_between()
-                .gap(px(10.0))
+                .gap(px(12.0))
+                .child(
+                    div()
+                        .text_size(px(typo::SECTION_TITLE))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(palette.fg_primary)
+                        .child(i18n.t("settings-compute-title")),
+                )
+                .child(render_secondary_button(
+                    "btn-recheck-compute",
+                    i18n.t("settings-compute-recheck"),
+                    None,
+                    palette,
+                    cx.listener(|this, _, _, cx| this.on_recheck_compute_env(cx)),
+                )),
+        )
+        .child(
+            div()
+                .w_full()
+                .px(px(20.0))
+                .py(px(12.0))
+                .border_t_1()
+                .border_color(palette.border_subtle)
+                .flex()
+                .items_center()
+                .justify_between()
+                .gap(px(12.0))
                 .child(
                     div()
                         .flex_1()
@@ -98,7 +218,11 @@ pub fn render_compute_card(
                                 .child(device_detail),
                         ),
                 )
-                .child(render_status_pill(gpu_badge, gpu_color, palette)),
+                .child(
+                    div()
+                        .flex_shrink_0()
+                        .child(render_status_pill(gpu_badge, gpu_color, palette)),
+                ),
         )
         .child(render_runtime_row(
             i18n.t("settings-compute-asr-runtime"),
@@ -111,161 +235,29 @@ pub fn render_compute_card(
             llm_badge,
             llm_color,
             palette,
-        ));
-
-    let gpu_choice = if cfg!(target_os = "macos") {
-        (Some(ComputeBackend::Metal), "Metal".to_string())
-    } else {
-        (Some(ComputeBackend::Cuda), "CUDA".to_string())
-    };
-    let mode_options = [
-        ("auto", None, i18n.t("settings-compute-mode-auto")),
-        ("gpu", gpu_choice.0, gpu_choice.1),
-        (
-            "cpu",
-            Some(ComputeBackend::Cpu),
-            i18n.t("settings-compute-mode-cpu"),
-        ),
-    ];
-
-    let mut mode_row = div()
-        .w_full()
-        .flex()
-        .items_center()
-        .justify_between()
-        .gap(px(12.0))
-        .child(
-            div()
-                .text_size(px(typo::UI))
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(palette.fg_primary)
-                .child(i18n.t("settings-compute-mode-label")),
-        );
-
-    let mut mode_pills = div().flex().items_center().gap(px(6.0));
-    for (id, target_backend, label) in mode_options {
-        let active = state.settings.preferred_backend == target_backend;
-        mode_pills = mode_pills.child(
-            div()
-                .id(SharedString::from(format!("btn-compute-mode-{id}")))
-                .h(px(28.0))
-                .px(px(12.0))
-                .rounded_full()
-                .flex()
-                .items_center()
-                .cursor_pointer()
-                .bg(if active {
-                    palette.accent_fill
-                } else {
-                    palette.bg_canvas
-                })
-                .border_1()
-                .border_color(if active {
-                    palette.accent
-                } else {
-                    palette.border_subtle
-                })
-                .text_size(px(typo::CAPTION))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(if active {
-                    palette.on_accent
-                } else {
-                    palette.fg_secondary
-                })
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.on_set_preferred_backend(target_backend, cx);
-                }))
-                .child(label),
-        );
-    }
-    mode_row = mode_row.child(mode_pills);
-
-    let llama_row = render_path_config_row(
-        "llama-server",
-        i18n.t("settings-compute-llama-label"),
-        env.llama_server_effective
-            .as_ref()
-            .map(|p| p.to_string_lossy().into_owned()),
-        env.llama_server_is_manual,
-        state.settings.llama_server_path.is_some(),
-        i18n.t("settings-compute-path-not-found"),
-        i18n,
-        palette,
-        cx.listener(|this, _, _, cx| this.on_paste_llama_server_path(cx)),
-        cx.listener(|this, _, _, cx| this.on_clear_llama_server_path(cx)),
-    );
-
-    let cuda_empty_hint = if cfg!(target_os = "macos") {
-        i18n.t("settings-compute-cuda-macos-hint")
-    } else {
-        i18n.t("settings-compute-path-not-found")
-    };
-    let cuda_row = render_path_config_row(
-        "cuda-path",
-        i18n.t("settings-compute-cuda-path-label"),
-        env.cuda_path_effective
-            .as_ref()
-            .map(|p| p.to_string_lossy().into_owned()),
-        env.cuda_path_is_manual,
-        state.settings.cuda_path.is_some(),
-        cuda_empty_hint,
-        i18n,
-        palette,
-        cx.listener(|this, _, _, cx| this.on_paste_cuda_path(cx)),
-        cx.listener(|this, _, _, cx| this.on_clear_cuda_path(cx)),
-    );
-
-    let paths_box = div()
-        .w_full()
-        .rounded(px(14.0))
-        .bg(palette.bg_canvas)
-        .border_1()
-        .border_color(palette.border_subtle)
-        .flex()
-        .flex_col()
-        .child(llama_row)
+        ))
         .child(
             div()
                 .w_full()
+                .px(px(20.0))
+                .py(px(12.0))
                 .border_t_1()
                 .border_color(palette.border_subtle)
-                .child(cuda_row),
-        );
-
-    div()
-        .p(px(20.0))
-        .rounded(px(18.0))
-        .bg(palette.bg_surface)
-        .border_1()
-        .border_color(palette.border_subtle)
-        .shadow_sm()
-        .flex()
-        .flex_col()
-        .gap(px(14.0))
-        .child(
-            div()
                 .flex()
                 .items_center()
                 .justify_between()
-                .gap(px(8.0))
+                .gap(px(12.0))
                 .child(
                     div()
-                        .text_size(px(typo::SECTION_TITLE))
-                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_size(px(typo::UI))
+                        .font_weight(FontWeight::MEDIUM)
                         .text_color(palette.fg_primary)
-                        .child(i18n.t("settings-compute-title")),
+                        .child(i18n.t("settings-compute-mode-label")),
                 )
-                .child(render_secondary_button(
-                    "btn-recheck-compute",
-                    i18n.t("settings-compute-recheck"),
-                    None,
-                    palette,
-                    cx.listener(|this, _, _, cx| this.on_recheck_compute_env(cx)),
-                )),
+                .child(mode_segmented),
         )
-        .child(status_list)
-        .child(mode_row)
-        .child(paths_box)
+        .child(llama_row)
+        .when_some(cuda_row, |el, row| el.child(row))
 }
 
 fn format_runtime_pill(
@@ -303,14 +295,14 @@ fn render_runtime_row(
 ) -> impl IntoElement {
     div()
         .w_full()
-        .px(px(14.0))
-        .py(px(10.0))
+        .px(px(20.0))
+        .py(px(11.0))
         .border_t_1()
         .border_color(palette.border_subtle)
         .flex()
         .items_center()
         .justify_between()
-        .gap(px(10.0))
+        .gap(px(12.0))
         .child(
             div()
                 .text_size(px(typo::UI))
@@ -318,7 +310,11 @@ fn render_runtime_row(
                 .text_color(palette.fg_primary)
                 .child(label),
         )
-        .child(render_status_pill(badge, color, palette))
+        .child(
+            div()
+                .flex_shrink_0()
+                .child(render_status_pill(badge, color, palette)),
+        )
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -345,16 +341,19 @@ fn render_path_config_row(
 
     div()
         .w_full()
-        .px(px(14.0))
-        .py(px(11.0))
+        .px(px(20.0))
+        .py(px(12.0))
+        .border_t_1()
+        .border_color(palette.border_subtle)
         .flex()
         .items_center()
         .justify_between()
-        .gap(px(12.0))
+        .gap(px(16.0))
         .child(
             div()
                 .flex_1()
                 .min_w_0()
+                .overflow_hidden()
                 .flex()
                 .flex_col()
                 .gap(px(3.0))
@@ -374,6 +373,9 @@ fn render_path_config_row(
                 )
                 .child(
                     div()
+                        .w_full()
+                        .min_w_0()
+                        .truncate()
                         .text_size(px(typo::CAPTION))
                         .text_color(palette.fg_secondary)
                         .child(path_text),
@@ -381,6 +383,7 @@ fn render_path_config_row(
         )
         .child(
             div()
+                .flex_shrink_0()
                 .flex()
                 .items_center()
                 .gap(px(6.0))
