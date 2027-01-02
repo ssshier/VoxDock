@@ -1,6 +1,7 @@
 mod history;
 pub mod hotwords;
 pub mod polish_bar;
+pub mod polish_diff;
 pub mod stats;
 
 use crate::app_shell::WorkbenchShell;
@@ -272,7 +273,7 @@ pub fn render_dictation_view(
         );
     }
 
-    if let Some(diff_card) = polish_bar::render_polish_diff_card(state, i18n, palette, cx) {
+    if let Some(diff_card) = polish_diff::render_polish_diff_card(state, i18n, palette, cx) {
         page = page.child(diff_card);
     }
 

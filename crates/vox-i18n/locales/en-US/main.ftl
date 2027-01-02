@@ -173,6 +173,10 @@ polish-btn-test-sample = Try Sample Polish
 polish-raw-label = Raw Speech
 polish-after-label = Polished Output
 polish-raw-output-label = Raw ASR Output
+polish-before-tag = Before
+polish-after-tag = After
+polish-status-edited = Polished
+polish-status-unchanged = Unchanged
 
 settings-llm-title = Local Small-LLM Polisher (Correction & Formatting)
 settings-llm-hint = Switch between the instant built-in rule polisher or a local GGUF small LLM (Qwen3-0.6B / 1.7B) for 100% offline filler removal, self-correction, and formatting.

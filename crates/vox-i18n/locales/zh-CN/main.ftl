@@ -173,6 +173,10 @@ polish-btn-test-sample = 一键体验口语纠错排版
 polish-raw-label = 原始口述
 polish-after-label = App 精修结果
 polish-raw-output-label = 识别结果（原文直出）
+polish-before-tag = 精修前
+polish-after-tag = 精修后
+polish-status-edited = 已优化
+polish-status-unchanged = 无需改动
 
 settings-llm-title = 本地小尺寸 LLM 纠错与排版模型
 settings-llm-hint = 可自由切换内置零延迟规则引擎或本地 GGUF 小尺寸大模型（Qwen3-0.6B / 1.7B），纯本地离线完成去口水词、中途纠错与智能排版。

@@ -1,7 +1,5 @@
 use crate::app_shell::WorkbenchShell;
-use crate::components::{
-    render_lucide_icon, render_native_switch, render_secondary_button, render_status_pill,
-};
+use crate::components::{render_lucide_icon, render_native_switch, render_status_pill};
 use crate::state::{NavSection, WorkbenchState};
 use crate::theme::{VoxPalette, typo};
 use crate::views::dictation::stats::short_llm_name;
@@ -260,94 +258,4 @@ pub fn render_app_polish_card(
     }
 
     card
-}
-
-pub fn render_polish_diff_card(
-    state: &WorkbenchState,
-    i18n: &I18n,
-    palette: VoxPalette,
-    cx: &mut Context<WorkbenchShell>,
-) -> Option<impl IntoElement> {
-    let latest = state.latest_text.as_ref()?;
-    let copy_text = latest.clone();
-    let badge = if let Some(ref p) = state.last_polish {
-        format!("{} · {} ms", short_llm_name(&p.model_id), p.elapsed_ms)
-    } else {
-        state
-            .last_elapsed_ms
-            .map(|ms| format!("{ms} ms"))
-            .unwrap_or_else(|| {
-                crate::views::dictation::stats::short_asr_name(&state.settings.active_asr_model)
-            })
-    };
-    let raw_diff = state
-        .last_polish
-        .as_ref()
-        .filter(|p| p.raw_text.trim() != p.polished_text.trim())
-        .map(|p| p.raw_text.clone());
-
-    let mut card = div()
-        .p(px(18.0))
-        .rounded(px(18.0))
-        .bg(palette.bg_surface)
-        .border_1()
-        .border_color(palette.border_subtle)
-        .shadow_sm()
-        .flex()
-        .flex_col()
-        .gap(px(10.0))
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .justify_between()
-                .gap(px(8.0))
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(8.0))
-                        .child(
-                            div()
-                                .text_size(px(typo::CAPTION))
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .text_color(palette.fg_secondary)
-                                .child(if state.last_polish.is_some() {
-                                    i18n.t("polish-after-label")
-                                } else {
-                                    i18n.t("polish-raw-output-label")
-                                }),
-                        )
-                        .child(render_status_pill(badge, palette.accent, palette)),
-                )
-                .child(render_secondary_button(
-                    "btn-copy-latest",
-                    i18n.t("dictation-btn-copy"),
-                    None,
-                    palette,
-                    cx.listener(move |this, _, _, _| {
-                        this.on_copy_text(&copy_text);
-                    }),
-                )),
-        )
-        .child(
-            div()
-                .p(px(12.0))
-                .rounded(px(8.0))
-                .bg(palette.bg_canvas)
-                .text_size(px(typo::BODY))
-                .text_color(palette.fg_primary)
-                .child(latest.clone()),
-        );
-
-    if let Some(raw) = raw_diff {
-        card = card.child(
-            div()
-                .text_size(px(typo::CAPTION))
-                .text_color(palette.fg_muted)
-                .child(format!("{}: {raw}", i18n.t("polish-raw-label"))),
-        );
-    }
-
-    Some(card)
 }
