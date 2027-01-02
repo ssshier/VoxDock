@@ -106,6 +106,8 @@ impl WorkbenchShell {
                 target_dir: Some(_),
                 error: None,
             } = ev
+                && self.state.settings.polish.enabled
+                && self.state.settings.active_llm_model == *model_id
                 && vox_models::manifest::ModelManifest::bundled()
                     .ok()
                     .and_then(|m| m.find(model_id).map(|s| s.kind))

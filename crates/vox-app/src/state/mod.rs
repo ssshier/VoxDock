@@ -312,17 +312,19 @@ impl WorkbenchState {
                         .ok()
                         .and_then(|m| m.find(&model_id).map(|s| s.kind));
                     match kind {
-                        Some(vox_core::ModelKind::Llm) => {
-                            self.settings.active_llm_model = model_id;
+                        Some(vox_core::ModelKind::Llm)
+                            if self.settings.active_llm_model == model_id =>
+                        {
                             self.settings.llm_weights_dir = Some(dir_str);
-                            self.settings.polish.enabled = true;
                             self.refresh_llm_inspection();
                         }
-                        _ => {
-                            self.settings.active_asr_model = model_id;
+                        Some(vox_core::ModelKind::Asr)
+                            if self.settings.active_asr_model == model_id =>
+                        {
                             self.settings.asr_weights_dir = Some(dir_str);
                             self.refresh_weights_inspection();
                         }
+                        _ => {}
                     }
                     self.last_error = None;
                 }
@@ -429,7 +431,11 @@ mod tests {
             0.25
         );
 
-        // Finishing one model must keep the other concurrent download intact.
+        // Finishing one model must keep the other concurrent download intact and must NOT
+        // silently switch the active default ASR/LLM model.
+        state.settings.active_asr_model = "qwen3-asr-1.7b".into();
+        state.settings.active_llm_model = "voxdock-polish-qwen3-1.7b".into();
+        state.settings.polish.enabled = false;
         state.apply_engine_event(EngineEvent::ModelDownloadFinished {
             model_id: "qwen3-asr-0.6b".into(),
             target_dir: Some(PathBuf::from("/tmp/qwen3-asr-0.6b")),
@@ -437,6 +443,7 @@ mod tests {
         });
         assert!(!state.is_downloading("qwen3-asr-0.6b"));
         assert!(state.is_downloading("voxdock-polish-qwen3-0.6b"));
+        assert_eq!(state.settings.active_asr_model, "qwen3-asr-1.7b");
         assert_eq!(
             state
                 .download_progress("voxdock-polish-qwen3-0.6b")
@@ -447,10 +454,18 @@ mod tests {
 
         state.apply_engine_event(EngineEvent::ModelDownloadFinished {
             model_id: "voxdock-polish-qwen3-0.6b".into(),
+            target_dir: Some(PathBuf::from("/tmp/voxdock-polish-qwen3-0.6b")),
+            error: None,
+        });
+        assert!(!state.is_downloading("voxdock-polish-qwen3-0.6b"));
+        assert_eq!(state.settings.active_llm_model, "voxdock-polish-qwen3-1.7b");
+        assert!(!state.settings.polish.enabled);
+
+        state.apply_engine_event(EngineEvent::ModelDownloadFinished {
+            model_id: "tinyasr-zh".into(),
             target_dir: None,
             error: Some("network reset".into()),
         });
-        assert!(!state.is_downloading("voxdock-polish-qwen3-0.6b"));
         assert_eq!(state.last_error.as_deref(), Some("network reset"));
     }
 }

@@ -145,17 +145,23 @@ impl VoxEngine {
 
     /// Atomically updates and persists settings under the settings lock so concurrent
     /// downloads finishing at the same time never overwrite each other's active model fields.
-    pub(crate) fn mutate_settings(&self, mutate: impl FnOnce(&mut AppSettings)) -> VoxResult<()> {
+    /// Skips disk I/O when `mutate` returns `false` (no settings changed).
+    pub(crate) fn mutate_settings(
+        &self,
+        mutate: impl FnOnce(&mut AppSettings) -> bool,
+    ) -> VoxResult<bool> {
         let settings_path = paths::settings_file_path(&self.data_dir);
         let mut guard = self
             .settings
             .lock()
             .map_err(|_| VoxError::new(VoxErrorKind::Io, "settings mutex poisoned"))?;
-        mutate(&mut guard);
+        if !mutate(&mut guard) {
+            return Ok(false);
+        }
         guard.save_to_file(&settings_path)?;
         self.supervisor
             .set_runtime_env(guard.llama_server_path.clone(), guard.cuda_path.clone());
-        Ok(())
+        Ok(true)
     }
 
     /// Restarts `vox-worker` so updated compute backend or runtime path settings take effect,

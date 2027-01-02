@@ -194,28 +194,30 @@ impl VoxEngine {
 
         match outcome {
             Ok(done) => {
-                if spec.kind == ModelKind::Asr {
-                    let target_dir = done.target_dir.to_string_lossy().into_owned();
-                    let _ = self.mutate_settings(|next| {
-                        next.active_asr_model = spec.id.clone();
+                let target_dir = done.target_dir.to_string_lossy().into_owned();
+                let mut should_reload_asr = false;
+                let mut should_clear_llm = false;
+                let _ = self.mutate_settings(|next| match spec.kind {
+                    ModelKind::Asr if next.active_asr_model == spec.id => {
                         next.asr_weights_dir = Some(target_dir);
-                    });
-                } else if spec.kind == ModelKind::Llm {
-                    let target_dir = done.target_dir.to_string_lossy().into_owned();
-                    let _ = self.mutate_settings(|next| {
-                        next.active_llm_model = spec.id.clone();
+                        should_reload_asr = true;
+                        true
+                    }
+                    ModelKind::Llm if next.active_llm_model == spec.id => {
                         next.llm_weights_dir = Some(target_dir);
-                        next.polish.enabled = true;
-                    });
-                }
+                        should_clear_llm = true;
+                        true
+                    }
+                    _ => false,
+                });
                 self.emit(EngineEvent::ModelDownloadFinished {
                     model_id: spec.id.clone(),
                     target_dir: Some(done.target_dir.clone()),
                     error: None,
                 });
-                if spec.kind == ModelKind::Asr {
+                if should_reload_asr {
                     let _ = self.reload_active_asr().await;
-                } else if spec.kind == ModelKind::Llm
+                } else if should_clear_llm
                     && let Ok(mut guard) = self.loaded_llm.lock()
                 {
                     *guard = None;
