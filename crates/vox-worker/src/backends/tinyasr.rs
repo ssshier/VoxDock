@@ -62,6 +62,7 @@ impl TinyAsrBackend {
             engine_family: "tinyasr".into(),
             kind: ModelKind::Asr,
             quantization: Quantization::Int4,
+            precision: Some("int4".into()),
             min_vram_mb: 128,
             disk_size_mb: 35,
             hf_repo: Some("TelegramMessenger/TinyASR".into()),

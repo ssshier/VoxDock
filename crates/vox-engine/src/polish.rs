@@ -45,12 +45,7 @@ impl VoxEngine {
     pub async fn ensure_active_llm_loaded(&self) -> VoxResult<String> {
         let settings = self.settings();
         let model_id = settings.active_llm_model.clone();
-        let weights_dir = settings.llm_weights_dir.clone().or_else(|| {
-            let candidate = self.data_dir.join("models").join(&model_id);
-            candidate
-                .exists()
-                .then(|| candidate.to_string_lossy().into_owned())
-        });
+        let weights_dir = crate::paths::resolve_llm_weights_dir(&settings, &self.data_dir);
 
         if let Ok(guard) = self.loaded_llm.lock()
             && let Some((loaded_id, loaded_dir)) = guard.as_ref()

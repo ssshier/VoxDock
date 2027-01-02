@@ -90,8 +90,9 @@ pub fn render_models_step(
                                         .text_size(px(typo::CAPTION))
                                         .text_color(palette.fg_secondary)
                                         .child(format!(
-                                            "{:?} · {} MB",
-                                            spec.quantization, spec.disk_size_mb
+                                            "{} · {} MB",
+                                            spec.precision_slug().to_ascii_uppercase(),
+                                            spec.disk_size_mb
                                         )),
                                 ),
                         )

@@ -183,6 +183,7 @@ fn render_model_group_card(
             .active_download
             .as_ref()
             .filter(|d| d.model_id == spec.id);
+        let precision_label = spec.precision_slug().to_ascii_uppercase();
         let meta = if let Some(dp) = dl_progress {
             format!(
                 "{} {} · {:.0}%",
@@ -192,29 +193,27 @@ fn render_model_group_card(
             )
         } else if is_installed || kind == ModelKind::Llm {
             format!(
-                "{:?} · {} MB · {}: {}",
-                spec.quantization,
+                "{} · {} MB · {}: {}",
+                precision_label,
                 spec.disk_size_mb,
                 i18n.t("models-dir-prefix"),
                 model_dir.display()
             )
         } else {
-            format!("{:?} · {} MB", spec.quantization, spec.disk_size_mb)
+            format!("{} · {} MB", precision_label, spec.disk_size_mb)
         };
         let model_id = spec.id.clone();
         let dl_model_id = spec.id.clone();
         let row_btn_id = SharedString::from(format!("select-model-{}", spec.id));
         let dl_btn_id = SharedString::from(format!("download-model-{}", spec.id));
 
-        let right_action = if is_active {
-            render_active_indicator(i18n.t("settings-model-active"), palette).into_any_element()
-        } else if !is_installed && spec.hf_repo.is_some() {
+        let right_action = if !is_installed && spec.hf_repo.is_some() {
             let dl_label = if dl_progress.is_some() {
                 i18n.t("settings-model-downloading")
             } else {
                 i18n.t("settings-model-download")
             };
-            render_secondary_button(
+            let dl_btn = render_secondary_button(
                 dl_btn_id,
                 dl_label,
                 Some("icons/download.svg"),
@@ -222,8 +221,23 @@ fn render_model_group_card(
                 cx.listener(move |this, _, _, cx| {
                     this.on_download_model(&dl_model_id, cx);
                 }),
-            )
-            .into_any_element()
+            );
+            if is_active {
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.0))
+                    .child(render_active_indicator(
+                        i18n.t("settings-model-active"),
+                        palette,
+                    ))
+                    .child(dl_btn)
+                    .into_any_element()
+            } else {
+                dl_btn.into_any_element()
+            }
+        } else if is_active {
+            render_active_indicator(i18n.t("settings-model-active"), palette).into_any_element()
         } else {
             render_secondary_button(
                 row_btn_id,

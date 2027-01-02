@@ -18,6 +18,7 @@ impl MockAsrBackend {
                 engine_family: "mock".into(),
                 kind: ModelKind::Asr,
                 quantization: Quantization::Int8,
+                precision: None,
                 min_vram_mb: 0,
                 disk_size_mb: 0,
                 hf_repo: None,

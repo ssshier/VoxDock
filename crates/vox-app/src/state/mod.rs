@@ -213,15 +213,7 @@ impl WorkbenchState {
     }
 
     pub fn refresh_llm_inspection(&mut self) {
-        let dir = self.settings.llm_weights_dir.clone().or_else(|| {
-            let candidate = self
-                .data_dir
-                .join("models")
-                .join(&self.settings.active_llm_model);
-            candidate
-                .exists()
-                .then(|| candidate.to_string_lossy().into_owned())
-        });
+        let dir = vox_engine::paths::resolve_llm_weights_dir(&self.settings, &self.data_dir);
         self.llm_inspection = dir.map(|p| inspect_llm_weights_dir(Path::new(&p)));
     }
 

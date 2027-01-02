@@ -35,9 +35,9 @@ pub fn hf_resolve_url(repo: &str, filename: &str) -> String {
     format!("{base}/{repo}/resolve/main/{filename}")
 }
 
-/// Explicitly user-initiated, resumable Model Hub download into `<models_root>/<spec.id>`
-/// (default `~/.VoxDock/models/<model_id>`), supporting TinyASR packs, Qwen3-ASR GGUF/safetensors,
-/// and GGUF LLM repositories. Never called implicitly at startup.
+/// Explicitly user-initiated, resumable Model Hub download into `<models_root>/<spec.dir_name()>`
+/// (default `~/.VoxDock/models/<model_id>-<precision>`), supporting TinyASR packs, Qwen3-ASR
+/// GGUF/safetensors, and GGUF LLM repositories. Never called implicitly at startup.
 pub fn download_hf_model<F>(
     spec: &ModelSpec,
     models_root: &Path,
@@ -53,7 +53,7 @@ where
         )
     })?;
 
-    let target_dir = models_root.join(&spec.id);
+    let target_dir = models_root.join(spec.dir_name());
     fs::create_dir_all(&target_dir)?;
 
     if spec.engine_family == "tinyasr" {

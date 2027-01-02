@@ -52,8 +52,19 @@ pub fn default_models_root(data_dir: &Path) -> PathBuf {
     data_dir.join("models")
 }
 
+/// Returns the precision-qualified folder name for a model ID (e.g. `qwen3-asr-0.6b-q8_0`).
+pub fn model_dir_name(model_id: &str) -> String {
+    static BUNDLED_MANIFEST: std::sync::OnceLock<Option<vox_models::manifest::ModelManifest>> =
+        std::sync::OnceLock::new();
+    BUNDLED_MANIFEST
+        .get_or_init(|| vox_models::manifest::ModelManifest::bundled().ok())
+        .as_ref()
+        .and_then(|m| m.find(model_id).map(|spec| spec.dir_name()))
+        .unwrap_or_else(|| model_id.to_string())
+}
+
 pub fn default_model_dir(data_dir: &Path, model_id: &str) -> PathBuf {
-    default_models_root(data_dir).join(model_id)
+    default_models_root(data_dir).join(model_dir_name(model_id))
 }
 
 /// Resolves the `vox-worker` binary path across dev and bundled desktop layouts.
@@ -86,16 +97,43 @@ pub fn resolve_worker_binary() -> PathBuf {
 
 /// Resolves the effective local weights directory for the active ASR model (TinyASR or Qwen3-ASR).
 /// Priority: `VOXDOCK_ASR_WEIGHTS_DIR` env -> `settings.asr_weights_dir` ->
-/// `~/.VoxDock/models/<model_id>` -> `./models/<model_id>`.
+/// `~/.VoxDock/models/<model_id>-<precision>` -> `./models/<model_id>-<precision>`.
 pub fn resolve_asr_weights_dir(settings: &AppSettings, data_dir: &Path) -> Option<String> {
-    if let Ok(env_dir) = std::env::var("VOXDOCK_ASR_WEIGHTS_DIR") {
+    resolve_managed_weights_dir(
+        "VOXDOCK_ASR_WEIGHTS_DIR",
+        settings.asr_weights_dir.as_deref(),
+        &settings.active_asr_model,
+        data_dir,
+    )
+}
+
+/// Resolves the effective local weights directory for the active polish LLM model.
+/// Priority: `VOXDOCK_LLM_WEIGHTS_DIR` env -> `settings.llm_weights_dir` ->
+/// `~/.VoxDock/models/<model_id>-<precision>` -> `./models/<model_id>-<precision>`.
+pub fn resolve_llm_weights_dir(settings: &AppSettings, data_dir: &Path) -> Option<String> {
+    resolve_managed_weights_dir(
+        "VOXDOCK_LLM_WEIGHTS_DIR",
+        settings.llm_weights_dir.as_deref(),
+        &settings.active_llm_model,
+        data_dir,
+    )
+}
+
+fn resolve_managed_weights_dir(
+    env_key: &str,
+    configured: Option<&str>,
+    model_id: &str,
+    data_dir: &Path,
+) -> Option<String> {
+    if let Ok(env_dir) = std::env::var(env_key) {
         let trimmed = env_dir.trim();
         if !trimmed.is_empty() {
             return Some(trimmed.to_string());
         }
     }
+    let expected_dir = model_dir_name(model_id);
     let default_root = default_models_root(data_dir);
-    if let Some(ref configured) = settings.asr_weights_dir {
+    if let Some(configured) = configured {
         let trimmed = configured.trim();
         if !trimmed.is_empty() {
             let candidate = Path::new(trimmed);
@@ -103,17 +141,17 @@ pub fn resolve_asr_weights_dir(settings: &AppSettings, data_dir: &Path) -> Optio
                 && candidate
                     .file_name()
                     .and_then(|n| n.to_str())
-                    .is_some_and(|n| n != settings.active_asr_model);
+                    .is_some_and(|n| n != expected_dir);
             if !is_other_managed_model {
                 return Some(trimmed.to_string());
             }
         }
     }
-    let data_candidate = default_model_dir(data_dir, &settings.active_asr_model);
+    let data_candidate = default_root.join(&expected_dir);
     if data_candidate.exists() {
         return Some(data_candidate.to_string_lossy().into_owned());
     }
-    let cwd_candidate = PathBuf::from("models").join(&settings.active_asr_model);
+    let cwd_candidate = PathBuf::from("models").join(&expected_dir);
     if cwd_candidate.exists() {
         return Some(cwd_candidate.to_string_lossy().into_owned());
     }
@@ -218,24 +256,28 @@ mod tests {
     }
 
     #[test]
-    fn default_paths_use_dot_voxdock_and_models_subdir() {
+    fn default_paths_use_dot_voxdock_and_precision_qualified_models_subdir() {
         let base = dirs::home_dir().unwrap().join(".VoxDock");
         assert_eq!(default_models_root(&base), base.join("models"));
         assert_eq!(
             default_model_dir(&base, "tinyasr-zh"),
-            base.join("models").join("tinyasr-zh")
+            base.join("models").join("tinyasr-zh-int4")
         );
         assert_eq!(
             default_model_dir(&base, "qwen3-asr-0.6b"),
-            base.join("models").join("qwen3-asr-0.6b")
+            base.join("models").join("qwen3-asr-0.6b-q8_0")
+        );
+        assert_eq!(
+            default_model_dir(&base, "voxdock-polish-qwen3-0.6b"),
+            base.join("models").join("voxdock-polish-qwen3-0.6b-q6_k")
         );
     }
 
     #[test]
     fn switches_managed_weights_dir_when_active_model_changes() {
         let root = tempdir().unwrap();
-        let old_asr = root.path().join("models").join("tinyasr-zh");
-        let new_asr = root.path().join("models").join("qwen3-asr-1.7b");
+        let old_asr = root.path().join("models").join("tinyasr-zh-int4");
+        let new_asr = root.path().join("models").join("qwen3-asr-1.7b-q8_0");
         fs::create_dir_all(&old_asr).unwrap();
         fs::create_dir_all(&new_asr).unwrap();
 

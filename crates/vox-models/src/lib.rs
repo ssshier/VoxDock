@@ -130,6 +130,7 @@ mod tests {
                 engine_family: "test".into(),
                 kind: ModelKind::Asr,
                 quantization: Quantization::Int8,
+                precision: None,
                 min_vram_mb: 128,
                 disk_size_mb: 128,
                 hf_repo: None,
