@@ -74,12 +74,12 @@ languages = ["zh", "en", "ja", "ko"]
 
 [[models]]
 id = "voxdock-polish-qwen3-1.7b"
-display_name = "VoxDock Polish 1.7B (Q6_K)"
+display_name = "VoxDock Polish 1.7B (Q5_K_M)"
 engine_family = "qwen3-llm"
 kind = "llm"
 quantization = "int8"
-precision = "q6_k"
-min_vram_mb = 1800
-disk_size_mb = 1352
+precision = "q5_k_m"
+min_vram_mb = 1600
+disk_size_mb = 1200
 hf_repo = "ssshier/VoxDock-Polish-Qwen3-1.7B-GGUF"
 languages = ["zh", "en", "ja", "ko"]

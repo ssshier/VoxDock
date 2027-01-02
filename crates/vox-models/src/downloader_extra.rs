@@ -181,13 +181,25 @@ where
     })
 }
 
-pub(crate) fn select_preferred_gguf(filenames: &[String]) -> Option<String> {
+pub(crate) fn select_preferred_gguf(
+    filenames: &[String],
+    preferred_precision: Option<&str>,
+) -> Option<String> {
     let ggufs: Vec<&String> = filenames
         .iter()
         .filter(|f| f.to_ascii_lowercase().ends_with(".gguf"))
         .collect();
     if ggufs.is_empty() {
         return None;
+    }
+    if let Some(pref) = preferred_precision
+        .map(|s| s.trim().to_ascii_lowercase())
+        .filter(|s| !s.is_empty())
+        && let Some(found) = ggufs
+            .iter()
+            .find(|f| f.to_ascii_lowercase().contains(&pref))
+    {
+        return Some((*found).clone());
     }
     for pref in ["q6_k", "q5_k_m", "q4_k_m", "q4_k_s", "q4_0", "q8_0"] {
         if let Some(found) = ggufs
@@ -219,7 +231,7 @@ where
     F: Fn(DownloadProgress),
 {
     let siblings = list_hf_repo_files(repo)?;
-    let gguf_name = select_preferred_gguf(&siblings).ok_or_else(|| {
+    let gguf_name = select_preferred_gguf(&siblings, spec.precision.as_deref()).ok_or_else(|| {
         VoxError::new(
             VoxErrorKind::InvalidInput,
             format!("no .gguf file found in HuggingFace repo {repo}"),
@@ -384,19 +396,34 @@ mod tests {
     }
 
     #[test]
-    fn prefers_q6_k_and_same_repo_tokenizer_when_selecting_llm_weights() {
-        let files = vec![
+    fn prefers_manifest_precision_and_same_repo_tokenizer_when_selecting_llm_weights() {
+        let files_06 = vec![
             "README.md".into(),
             "tokenizer.json".into(),
-            "voxdock-polish-qwen3-0.6b-Q4_K_M.gguf".into(),
             "voxdock-polish-qwen3-0.6b-Q6_K.gguf".into(),
+            "voxdock-polish-qwen3-0.6b-Q8_0.gguf".into(),
         ];
         assert_eq!(
-            select_preferred_gguf(&files).as_deref(),
+            select_preferred_gguf(&files_06, Some("q6_k")).as_deref(),
             Some("voxdock-polish-qwen3-0.6b-Q6_K.gguf")
         );
+        let files_17 = vec![
+            "README.md".into(),
+            "tokenizer.json".into(),
+            "voxdock-polish-qwen3-1.7b-Q5_K_M.gguf".into(),
+            "voxdock-polish-qwen3-1.7b-Q6_K.gguf".into(),
+            "voxdock-polish-qwen3-1.7b-Q8_0.gguf".into(),
+        ];
         assert_eq!(
-            resolve_tokenizer_repo("ssshier/VoxDock-Polish-Qwen3-0.6B-GGUF", &files),
+            select_preferred_gguf(&files_17, Some("q5_k_m")).as_deref(),
+            Some("voxdock-polish-qwen3-1.7b-Q5_K_M.gguf")
+        );
+        assert_eq!(
+            select_preferred_gguf(&files_17, None).as_deref(),
+            Some("voxdock-polish-qwen3-1.7b-Q6_K.gguf")
+        );
+        assert_eq!(
+            resolve_tokenizer_repo("ssshier/VoxDock-Polish-Qwen3-0.6B-GGUF", &files_06),
             "ssshier/VoxDock-Polish-Qwen3-0.6B-GGUF"
         );
         assert_eq!(
