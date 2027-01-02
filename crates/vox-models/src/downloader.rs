@@ -1,11 +1,13 @@
-use crate::downloader_extra::{download_gguf_llm_model, download_tinyasr_model};
+use crate::downloader_extra::{
+    download_gguf_asr_model, download_gguf_llm_model, download_tinyasr_model,
+};
 use crate::lifecycle::compute_file_sha256;
 use crate::tokenizer::ensure_qwen3_tokenizer_json;
 use std::collections::BTreeSet;
 use std::fs::{self, OpenOptions};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use vox_core::{ModelKind, ModelSpec, VoxError, VoxErrorKind, VoxResult};
+use vox_core::{ModelKind, ModelSpec, Quantization, VoxError, VoxErrorKind, VoxResult};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct DownloadProgress {
@@ -34,7 +36,7 @@ pub fn hf_resolve_url(repo: &str, filename: &str) -> String {
 }
 
 /// Explicitly user-initiated, resumable Model Hub download into `<models_root>/<spec.id>`
-/// (default `~/.VoxDock/models/<model_id>`), supporting TinyASR packs, Qwen3-ASR safetensors,
+/// (default `~/.VoxDock/models/<model_id>`), supporting TinyASR packs, Qwen3-ASR GGUF/safetensors,
 /// and GGUF LLM repositories. Never called implicitly at startup.
 pub fn download_hf_model<F>(
     spec: &ModelSpec,
@@ -59,6 +61,11 @@ where
     }
     if spec.kind == ModelKind::Llm {
         return download_gguf_llm_model(spec, repo, &target_dir, &on_progress);
+    }
+    if spec.engine_family == "qwen3-asr"
+        && (repo.to_ascii_lowercase().contains("gguf") || spec.quantization == Quantization::Int4)
+    {
+        return download_gguf_asr_model(spec, repo, &target_dir, &on_progress);
     }
 
     // Qwen3-ASR safetensors download path

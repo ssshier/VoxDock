@@ -1,8 +1,9 @@
+use crate::backends::qwen3_asr_llama::{LlamaServerAsrEngine, find_asr_gguf_pair};
 use async_trait::async_trait;
 use candle_core::Device;
 use qwen3_asr::{AsrInference, TranscribeOptions};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Instant;
 use vox_core::{
     AsrCapabilities, AsrRequest, AsrResult, ComputeBackend, ModelSpec, PcmBuffer,
@@ -13,10 +14,15 @@ use vox_models::{
     tokenizer::{ensure_qwen3_tokenizer_json, has_tokenizer_files},
 };
 
+enum Qwen3AsrRuntime {
+    LlamaServer(Arc<Mutex<LlamaServerAsrEngine>>),
+    Candle(Arc<AsrInference>),
+}
+
 pub struct Qwen3AsrBackend {
     spec: ModelSpec,
     compute: ComputeBackend,
-    engine: Arc<AsrInference>,
+    runtime: Qwen3AsrRuntime,
 }
 
 impl Qwen3AsrBackend {
@@ -43,6 +49,24 @@ impl Qwen3AsrBackend {
                 )
             })?;
 
+        if let Some((model_gguf, mmproj_gguf)) = find_asr_gguf_pair(&dir) {
+            let engine = LlamaServerAsrEngine::try_start(&model_gguf, &mmproj_gguf, compute)?;
+            let effective_compute = engine.effective_compute();
+            tracing::info!(
+                model_id = %model_id,
+                requested = ?compute,
+                effective = ?effective_compute,
+                backend = %engine.backend_label(),
+                dir = %dir.display(),
+                "loading Qwen3-ASR GGUF via llama-server"
+            );
+            return Ok(Self {
+                spec,
+                compute: effective_compute,
+                runtime: Qwen3AsrRuntime::LlamaServer(Arc::new(Mutex::new(engine))),
+            });
+        }
+
         validate_weights_dir(&dir)?;
         ensure_qwen3_tokenizer_json(&dir)?;
 
@@ -52,7 +76,7 @@ impl Qwen3AsrBackend {
             requested = ?compute,
             effective = ?effective_compute,
             dir = %dir.display(),
-            "loading Qwen3-ASR local weights"
+            "loading Qwen3-ASR local safetensors weights"
         );
 
         let engine = AsrInference::load(&dir, device).map_err(|err| {
@@ -65,7 +89,7 @@ impl Qwen3AsrBackend {
         Ok(Self {
             spec,
             compute: effective_compute,
-            engine: Arc::new(engine),
+            runtime: Qwen3AsrRuntime::Candle(Arc::new(engine)),
         })
     }
 
@@ -201,32 +225,59 @@ impl AsrBackend for Qwen3AsrBackend {
             ));
         }
 
-        let engine = Arc::clone(&self.engine);
         let samples = audio.samples.clone();
         let duration_ms = audio.duration_ms();
         let language = req.language.as_deref().and_then(normalize_qwen_language);
+        let hotwords = req.hotwords.clone();
 
         let started = Instant::now();
-        let output = tokio::task::spawn_blocking(move || {
-            let mut opts = TranscribeOptions::default();
-            if let Some(lang) = language {
-                opts = opts.with_language(lang);
+        let (text, detected_language) = match &self.runtime {
+            Qwen3AsrRuntime::LlamaServer(engine) => {
+                let engine = Arc::clone(engine);
+                tokio::task::spawn_blocking(move || {
+                    let guard = engine.lock().map_err(|_| {
+                        VoxError::new(VoxErrorKind::WorkerCrashed, "ASR llama-server mutex poisoned")
+                    })?;
+                    guard.transcribe_pcm(&samples, &hotwords)
+                })
+                .await
+                .map_err(|err| {
+                    VoxError::new(
+                        VoxErrorKind::WorkerCrashed,
+                        format!("Qwen3-ASR llama-server task panicked: {err}"),
+                    )
+                })??
             }
-            engine.transcribe_samples(&samples, opts)
-        })
-        .await
-        .map_err(|err| {
-            VoxError::new(
-                VoxErrorKind::WorkerCrashed,
-                format!("Qwen3-ASR inference task panicked: {err}"),
-            )
-        })?
-        .map_err(|err| {
-            VoxError::new(
-                VoxErrorKind::Io,
-                format!("Qwen3-ASR inference failed: {err}"),
-            )
-        })?;
+            Qwen3AsrRuntime::Candle(engine) => {
+                let engine = Arc::clone(engine);
+                let output = tokio::task::spawn_blocking(move || {
+                    let mut opts = TranscribeOptions::default();
+                    if let Some(lang) = language {
+                        opts = opts.with_language(lang);
+                    }
+                    engine.transcribe_samples(&samples, opts)
+                })
+                .await
+                .map_err(|err| {
+                    VoxError::new(
+                        VoxErrorKind::WorkerCrashed,
+                        format!("Qwen3-ASR inference task panicked: {err}"),
+                    )
+                })?
+                .map_err(|err| {
+                    VoxError::new(
+                        VoxErrorKind::Io,
+                        format!("Qwen3-ASR inference failed: {err}"),
+                    )
+                })?;
+                let detected = if output.language.trim().is_empty() {
+                    None
+                } else {
+                    Some(output.language)
+                };
+                (output.text.trim().to_string(), detected)
+            }
+        };
 
         let elapsed_ms = started.elapsed().as_millis() as u64;
         tracing::info!(
@@ -234,15 +285,9 @@ impl AsrBackend for Qwen3AsrBackend {
             compute = ?self.compute,
             duration_ms,
             elapsed_ms,
-            chars = output.text.chars().count(),
+            chars = text.chars().count(),
             "Qwen3-ASR transcription completed"
         );
-        let text = output.text.trim().to_string();
-        let detected_language = if output.language.trim().is_empty() {
-            None
-        } else {
-            Some(output.language)
-        };
         let segments = if text.is_empty() {
             vec![]
         } else {

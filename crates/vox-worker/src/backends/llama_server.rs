@@ -10,7 +10,7 @@ use std::os::unix::net::UnixStream;
 #[cfg(not(unix))]
 use std::net::{TcpListener, TcpStream};
 
-enum Endpoint {
+pub(crate) enum Endpoint {
     #[cfg(unix)]
     Unix(PathBuf),
     #[cfg(not(unix))]
@@ -222,7 +222,7 @@ pub fn find_llama_server_binary() -> Option<PathBuf> {
     None
 }
 
-fn prepare_endpoint() -> Result<(Endpoint, Vec<String>), String> {
+pub(crate) fn prepare_endpoint() -> Result<(Endpoint, Vec<String>), String> {
     #[cfg(unix)]
     {
         let short_id = &uuid::Uuid::new_v4().simple().to_string()[..8];
@@ -247,7 +247,7 @@ fn prepare_endpoint() -> Result<(Endpoint, Vec<String>), String> {
     }
 }
 
-fn cleanup_endpoint(endpoint: &Endpoint) {
+pub(crate) fn cleanup_endpoint(endpoint: &Endpoint) {
     #[cfg(unix)]
     {
         let Endpoint::Unix(path) = endpoint;
@@ -259,23 +259,34 @@ fn cleanup_endpoint(endpoint: &Endpoint) {
     }
 }
 
-fn http_request(
+pub(crate) fn http_request(
     endpoint: &Endpoint,
     method: &str,
     path: &str,
     body: Option<&str>,
 ) -> VoxResult<(u16, String)> {
-    let payload = body.unwrap_or("");
-    let raw_req = if body.is_some() {
-        format!(
-            "{method} {path} HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{payload}",
-            payload.len()
-        )
-    } else {
-        format!("{method} {path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
-    };
-
+    if let Some(payload) = body {
+        return http_post_bytes(endpoint, path, "application/json", payload.as_bytes());
+    }
+    let raw_req = format!("{method} {path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n");
     let raw_resp = send_raw(endpoint, raw_req.as_bytes())?;
+    parse_http_response(&raw_resp)
+}
+
+pub(crate) fn http_post_bytes(
+    endpoint: &Endpoint,
+    path: &str,
+    content_type: &str,
+    payload: &[u8],
+) -> VoxResult<(u16, String)> {
+    let header = format!(
+        "POST {path} HTTP/1.1\r\nHost: localhost\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        payload.len()
+    );
+    let mut raw_req = Vec::with_capacity(header.len() + payload.len());
+    raw_req.extend_from_slice(header.as_bytes());
+    raw_req.extend_from_slice(payload);
+    let raw_resp = send_raw(endpoint, &raw_req)?;
     parse_http_response(&raw_resp)
 }
 

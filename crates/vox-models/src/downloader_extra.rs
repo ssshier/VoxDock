@@ -261,6 +261,98 @@ where
     })
 }
 
+pub(crate) fn select_asr_gguf_pair(filenames: &[String]) -> Option<(String, String)> {
+    let ggufs: Vec<&String> = filenames
+        .iter()
+        .filter(|f| f.to_ascii_lowercase().ends_with(".gguf"))
+        .collect();
+    if ggufs.is_empty() {
+        return None;
+    }
+
+    let mmprojs: Vec<&String> = ggufs
+        .iter()
+        .copied()
+        .filter(|f| f.to_ascii_lowercase().contains("mmproj"))
+        .collect();
+    let models: Vec<&String> = ggufs
+        .iter()
+        .copied()
+        .filter(|f| !f.to_ascii_lowercase().contains("mmproj"))
+        .collect();
+
+    let model = ["q8_0", "q6_k", "q5_k_m", "q4_k_m", "q4_k_s", "q4_0"]
+        .iter()
+        .find_map(|pref| {
+            models
+                .iter()
+                .find(|f| f.to_ascii_lowercase().contains(pref))
+                .copied()
+        })
+        .or_else(|| models.first().copied())?;
+
+    let mmproj = ["q8_0", "q4_k_m", "f16", "bf16", "q5_k_m"]
+        .iter()
+        .find_map(|pref| {
+            mmprojs
+                .iter()
+                .find(|f| f.to_ascii_lowercase().contains(pref))
+                .copied()
+        })
+        .or_else(|| mmprojs.first().copied())?;
+
+    Some((model.clone(), mmproj.clone()))
+}
+
+pub(crate) fn download_gguf_asr_model<F>(
+    spec: &ModelSpec,
+    repo: &str,
+    target_dir: &Path,
+    on_progress: &F,
+) -> VoxResult<ModelDownloadOutcome>
+where
+    F: Fn(DownloadProgress),
+{
+    let siblings = list_hf_repo_files(repo)?;
+    let (model_remote, mmproj_remote) = select_asr_gguf_pair(&siblings).ok_or_else(|| {
+        VoxError::new(
+            VoxErrorKind::InvalidInput,
+            format!("no Qwen3-ASR .gguf + mmproj .gguf pair found in HuggingFace repo {repo}"),
+        )
+    })?;
+
+    let mut total_bytes = 0u64;
+    let mut verified_files: Vec<(String, String)> = Vec::new();
+
+    for remote in [&model_remote, &mmproj_remote] {
+        let local_name = Path::new(remote.as_str())
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or(remote.as_str());
+        let dest = target_dir.join(local_name);
+        if !dest.is_file() {
+            let url = hf_resolve_url(repo, remote);
+            total_bytes +=
+                download_file_resumable(&spec.id, local_name, &url, &dest, on_progress)?;
+        }
+        verified_files.push((local_name.to_string(), compute_file_sha256(&dest)?));
+    }
+
+    let checksums_file = target_dir.join("checksums.sha256");
+    let mut lines = String::new();
+    for (name, sha) in &verified_files {
+        lines.push_str(&format!("{sha}  {name}\n"));
+    }
+    fs::write(&checksums_file, lines)?;
+
+    Ok(ModelDownloadOutcome {
+        model_id: spec.id.clone(),
+        target_dir: target_dir.to_path_buf(),
+        total_bytes,
+        checksums_file,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -310,6 +402,24 @@ mod tests {
         assert_eq!(
             resolve_tokenizer_repo("Qwen/Qwen3-0.6B-GGUF", &["Qwen3-0.6B-Q4_K_M.gguf".into()]),
             "Qwen/Qwen3-0.6B"
+        );
+    }
+
+    #[test]
+    fn selects_q8_0_model_and_mmproj_for_official_qwen3_asr_gguf() {
+        let files = vec![
+            "README.md".into(),
+            "Qwen3-ASR-1.7B-BF16.gguf".into(),
+            "Qwen3-ASR-1.7B-Q8_0.gguf".into(),
+            "mmproj-Qwen3-ASR-1.7B-BF16.gguf".into(),
+            "mmproj-Qwen3-ASR-1.7B-Q8_0.gguf".into(),
+        ];
+        assert_eq!(
+            select_asr_gguf_pair(&files),
+            Some((
+                "Qwen3-ASR-1.7B-Q8_0.gguf".into(),
+                "mmproj-Qwen3-ASR-1.7B-Q8_0.gguf".into()
+            ))
         );
     }
 }

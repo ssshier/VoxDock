@@ -35,24 +35,24 @@ languages = ["yue"]
 
 [[models]]
 id = "qwen3-asr-0.6b"
-display_name = "Qwen3-ASR 0.6B (Fast)"
+display_name = "Qwen3-ASR 0.6B (Q8_0 · Fast)"
 engine_family = "qwen3-asr"
 kind = "asr"
-quantization = "bf16"
-min_vram_mb = 1800
-disk_size_mb = 1800
-hf_repo = "Qwen/Qwen3-ASR-0.6B"
+quantization = "int8"
+min_vram_mb = 1400
+disk_size_mb = 1020
+hf_repo = "ggml-org/Qwen3-ASR-0.6B-GGUF"
 languages = ["zh", "en", "ja", "ko", "yue"]
 
 [[models]]
 id = "qwen3-asr-1.7b"
-display_name = "Qwen3-ASR 1.7B (Pro)"
+display_name = "Qwen3-ASR 1.7B (Q8_0 · Pro)"
 engine_family = "qwen3-asr"
 kind = "asr"
-quantization = "bf16"
-min_vram_mb = 4200
-disk_size_mb = 3800
-hf_repo = "Qwen/Qwen3-ASR-1.7B"
+quantization = "int8"
+min_vram_mb = 2800
+disk_size_mb = 2350
+hf_repo = "ggml-org/Qwen3-ASR-1.7B-GGUF"
 languages = ["zh", "en", "ja", "ko", "yue", "de", "fr", "es"]
 
 [[models]]

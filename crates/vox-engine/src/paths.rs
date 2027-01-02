@@ -10,6 +10,8 @@ pub struct WeightsInspection {
     pub has_config: bool,
     pub has_tokenizer: bool,
     pub has_safetensors: bool,
+    pub has_gguf_model: bool,
+    pub has_mmproj_gguf: bool,
 }
 
 impl WeightsInspection {
@@ -18,8 +20,10 @@ impl WeightsInspection {
             return false;
         }
         let tinyasr_ready = self.has_tzf && self.has_vad;
-        let qwen_asr_ready = self.has_config && self.has_tokenizer && self.has_safetensors;
-        tinyasr_ready || qwen_asr_ready
+        let qwen_asr_safetensors_ready =
+            self.has_config && self.has_tokenizer && self.has_safetensors;
+        let qwen_asr_gguf_ready = self.has_gguf_model && self.has_mmproj_gguf;
+        tinyasr_ready || qwen_asr_safetensors_ready || qwen_asr_gguf_ready
     }
 }
 
@@ -123,6 +127,8 @@ pub fn inspect_weights_dir(path: &Path) -> WeightsInspection {
     let mut has_config = false;
     let mut has_tokenizer = false;
     let mut has_safetensors = false;
+    let mut has_gguf_model = false;
+    let mut has_mmproj_gguf = false;
     if exists && let Ok(entries) = std::fs::read_dir(path) {
         for entry in entries.flatten() {
             if let Some(name) = entry.file_name().to_str() {
@@ -144,6 +150,13 @@ pub fn inspect_weights_dir(path: &Path) -> WeightsInspection {
                 if lower.ends_with(".safetensors") {
                     has_safetensors = true;
                 }
+                if lower.ends_with(".gguf") {
+                    if lower.contains("mmproj") {
+                        has_mmproj_gguf = true;
+                    } else {
+                        has_gguf_model = true;
+                    }
+                }
             }
         }
     }
@@ -158,6 +171,8 @@ pub fn inspect_weights_dir(path: &Path) -> WeightsInspection {
         has_config,
         has_tokenizer,
         has_safetensors,
+        has_gguf_model,
+        has_mmproj_gguf,
     }
 }
 
@@ -190,6 +205,16 @@ mod tests {
         fs::write(qwen_dir.path().join("tokenizer.json"), "{}").unwrap();
         fs::write(qwen_dir.path().join("model.safetensors"), "stub").unwrap();
         assert!(inspect_weights_dir(qwen_dir.path()).is_ready());
+
+        let gguf_dir = tempdir().unwrap();
+        fs::write(gguf_dir.path().join("Qwen3-ASR-0.6B.Q4_K_M.gguf"), "stub").unwrap();
+        assert!(!inspect_weights_dir(gguf_dir.path()).is_ready());
+        fs::write(
+            gguf_dir.path().join("Qwen3-ASR-0.6B.mmproj-Q8_0.gguf"),
+            "stub",
+        )
+        .unwrap();
+        assert!(inspect_weights_dir(gguf_dir.path()).is_ready());
     }
 
     #[test]
