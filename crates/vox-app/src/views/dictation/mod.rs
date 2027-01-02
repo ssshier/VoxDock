@@ -178,6 +178,8 @@ pub fn render_dictation_view(
     };
 
     let control_card = div()
+        .w_full()
+        .h_full()
         .p(px(20.0))
         .rounded(px(18.0))
         .bg(palette.bg_surface)
@@ -186,6 +188,7 @@ pub fn render_dictation_view(
         .shadow_sm()
         .flex()
         .flex_col()
+        .justify_between()
         .gap(px(14.0))
         .child(
             div()
@@ -236,7 +239,7 @@ pub fn render_dictation_view(
         .flex()
         .items_stretch()
         .gap(px(16.0))
-        .child(div().flex_1().min_w_0().child(control_card))
+        .child(div().flex_1().min_w_0().flex().child(control_card))
         .child(
             div()
                 .w(px(340.0))

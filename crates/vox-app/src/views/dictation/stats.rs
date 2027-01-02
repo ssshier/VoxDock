@@ -99,6 +99,15 @@ fn stat_card(
         )
 }
 
+pub fn short_asr_name(model_id: &str) -> String {
+    match model_id {
+        "qwen3-asr-0.6b" => "Qwen3 ASR 0.6B".to_string(),
+        "qwen3-asr-1.7b" => "Qwen3 ASR 1.7B".to_string(),
+        other if other.starts_with("tinyasr") => "TinyASR".to_string(),
+        other => other.to_string(),
+    }
+}
+
 pub fn short_llm_name(model_id: &str) -> &'static str {
     match model_id {
         "voxdock-polish-qwen3-1.7b" | "qwen3-1.7b-polish" => "VoxDock Polish 1.7B",

@@ -276,7 +276,9 @@ pub fn render_polish_diff_card(
         state
             .last_elapsed_ms
             .map(|ms| format!("{ms} ms"))
-            .unwrap_or_else(|| state.settings.active_asr_model.clone())
+            .unwrap_or_else(|| {
+                crate::views::dictation::stats::short_asr_name(&state.settings.active_asr_model)
+            })
     };
     let raw_diff = state
         .last_polish

@@ -291,10 +291,12 @@ impl WorkbenchShell {
         } else {
             "Raw"
         };
+        let asr_label =
+            crate::views::dictation::stats::short_asr_name(&self.state.settings.active_asr_model);
         let status_pill_text = format!(
             "{} · {} | {}",
             self.i18n.t(status_key),
-            self.state.settings.active_asr_model,
+            asr_label,
             llm_label
         );
         let locale_short = if self.state.settings.locale.starts_with("en") {

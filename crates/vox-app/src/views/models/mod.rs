@@ -59,7 +59,7 @@ fn render_runtime_strip(
 
     let asr_label = format!(
         "ASR · {} · {}",
-        state.settings.active_asr_model,
+        crate::views::dictation::stats::short_asr_name(&state.settings.active_asr_model),
         if state.is_loading_asr {
             i18n.t("status-model-loading")
         } else if asr_loaded {
@@ -69,7 +69,10 @@ fn render_runtime_strip(
         }
     );
     let llm_label = if llm_enabled {
-        format!("AI · {}", state.settings.active_llm_model)
+        format!(
+            "AI · {}",
+            crate::views::dictation::stats::short_llm_name(&state.settings.active_llm_model)
+        )
     } else {
         i18n.t("polish-state-off")
     };

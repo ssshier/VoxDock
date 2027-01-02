@@ -167,7 +167,7 @@ pub fn render_history_stream(
                             .bg(palette.bg_canvas)
                             .text_size(px(11.0))
                             .text_color(palette.fg_secondary)
-                            .child(rec.model_id.clone()),
+                            .child(crate::views::dictation::stats::short_asr_name(&rec.model_id)),
                     )
                     .child(
                         div()
