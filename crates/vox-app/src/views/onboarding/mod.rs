@@ -111,26 +111,8 @@ pub fn render_onboarding_overlay(
         .border_color(palette.border_subtle)
         .flex()
         .items_center()
-        .justify_between()
-        .gap(px(12.0))
-        .child(stepper)
-        .child(
-            div()
-                .id("btn-onb-skip-top")
-                .h(px(28.0))
-                .px(px(12.0))
-                .rounded_full()
-                .flex()
-                .items_center()
-                .cursor_pointer()
-                .bg(palette.control_track)
-                .hover(|s| s.bg(palette.bg_hover))
-                .text_size(px(typo::CAPTION))
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(palette.fg_secondary)
-                .on_click(cx.listener(|this, _, _, cx| this.on_skip_onboarding(cx)))
-                .child(i18n.t("onboarding-btn-skip")),
-        );
+        .justify_center()
+        .child(stepper);
 
     let footer = div()
         .w_full()
