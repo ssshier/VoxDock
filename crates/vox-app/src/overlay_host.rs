@@ -38,6 +38,7 @@ impl WorkbenchShell {
 
         if let Some(ref hk) = self.hotkeys {
             for ev in hk.drain_workflow_events() {
+                vox_os::capture_foreground_window();
                 if let Some(ref rt) = self.runtime {
                     rt.dispatch_hotkey(ev.trigger);
                 }
@@ -191,6 +192,7 @@ impl WorkbenchShell {
                 return;
             }
             self.overlay_opening = true;
+            vox_os::capture_foreground_window();
             let display_bounds = cx.primary_display().map(|d| d.bounds());
             let opts = overlay_window_options(display_bounds);
             let cmd = Arc::clone(&self.overlay_cmd);
@@ -207,6 +209,7 @@ impl WorkbenchShell {
                             shell.overlay_window = Some(handle);
                             should_style = true;
                         } else {
+                            vox_os::resign_popup_key_focus();
                             let _ = handle.update(cx, |_, window, _| {
                                 window.remove_window();
                             });
@@ -219,6 +222,7 @@ impl WorkbenchShell {
             })
             .detach();
         } else if let Some(handle) = self.overlay_window.take() {
+            vox_os::resign_popup_key_focus();
             let _ = handle.update(cx, |_, window, _| {
                 window.remove_window();
             });
@@ -245,6 +249,7 @@ impl WorkbenchShell {
                 return;
             }
             self.orb_opening = true;
+            vox_os::capture_foreground_window();
             let opts = floating_orb_window_options(cx.primary_display().map(|d| d.bounds()));
             let flag = Arc::clone(&self.orb_trigger_flag);
             let open_task = cx.open_window(opts, move |_, cx| {

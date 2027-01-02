@@ -185,6 +185,15 @@ pub fn apply_borderless_popup_chrome() {
     }
 }
 
+/// Captures the currently active external foreground window before opening or
+/// toggling overlay popups so Windows can restore focus reliably for auto-paste.
+pub fn capture_foreground_window() {
+    #[cfg(target_os = "windows")]
+    {
+        windows::capture_foreground_window();
+    }
+}
+
 /// Releases accidental key-window focus from floating popups so target apps keep
 /// cursor focus for auto-paste after clicking the floating orb or capsule.
 pub fn resign_popup_key_focus() {

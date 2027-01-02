@@ -67,6 +67,7 @@ unsafe extern "system" {
     fn ShowWindow(hwnd: Hwnd, n_cmd_show: i32) -> i32;
     fn GetForegroundWindow() -> Hwnd;
     fn SetForegroundWindow(hwnd: Hwnd) -> i32;
+    fn AttachThreadInput(id_attach: u32, id_attach_to: u32, f_attach: i32) -> i32;
     fn GetWindow(hwnd: Hwnd, u_cmd: u32) -> Hwnd;
     fn GetWindowLongPtrW(hwnd: Hwnd, n_index: i32) -> isize;
     fn SetWindowLongPtrW(hwnd: Hwnd, n_index: i32, dw_new_long: isize) -> isize;
@@ -106,6 +107,7 @@ unsafe extern "system" {
 #[link(name = "kernel32")]
 unsafe extern "system" {
     fn GetCurrentProcessId() -> u32;
+    fn GetCurrentThreadId() -> u32;
 }
 
 static LAST_EXTERNAL_FOREGROUND: AtomicUsize = AtomicUsize::new(0);
@@ -144,9 +146,46 @@ fn record_external_foreground() {
     // SAFETY: Queries the current foreground window and its owning PID.
     unsafe {
         let fg = GetForegroundWindow();
-        if !fg.is_null() && window_owner_pid(fg) != GetCurrentProcessId() {
+        if !fg.is_null() && IsWindow(fg) != 0 && window_owner_pid(fg) != GetCurrentProcessId() {
             LAST_EXTERNAL_FOREGROUND.store(fg as usize, Ordering::Release);
         }
+    }
+}
+
+/// Captures the currently active external foreground window before a popup opens.
+pub fn capture_foreground_window() {
+    record_external_foreground();
+}
+
+unsafe fn force_set_foreground(target: Hwnd) -> bool {
+    // SAFETY: Caller guarantees `target` is a valid visible external HWND.
+    unsafe {
+        if SetForegroundWindow(target) != 0 && GetForegroundWindow() == target {
+            return true;
+        }
+        let fg = GetForegroundWindow();
+        let current_tid = GetCurrentThreadId();
+        let fg_tid = if fg.is_null() {
+            0
+        } else {
+            GetWindowThreadProcessId(fg, std::ptr::null_mut())
+        };
+        let target_tid = GetWindowThreadProcessId(target, std::ptr::null_mut());
+        let attached_fg = fg_tid != 0
+            && fg_tid != current_tid
+            && AttachThreadInput(current_tid, fg_tid, 1) != 0;
+        let attached_target = target_tid != 0
+            && target_tid != current_tid
+            && target_tid != fg_tid
+            && AttachThreadInput(current_tid, target_tid, 1) != 0;
+        let _ = SetForegroundWindow(target);
+        if attached_target {
+            let _ = AttachThreadInput(current_tid, target_tid, 0);
+        }
+        if attached_fg {
+            let _ = AttachThreadInput(current_tid, fg_tid, 0);
+        }
+        GetForegroundWindow() == target
     }
 }
 
@@ -318,24 +357,24 @@ pub fn apply_borderless_popup_chrome() {
             }
         }
     }
+    let _ = restore_external_foreground();
 }
 
-/// If a floating popup window accidentally became the foreground window, restores focus
-/// to the last active external application so `Ctrl+V` auto-paste lands in the right editor.
-pub fn resign_popup_key_focus() {
+/// Restores focus to the last active external application if a VoxDock popup window
+/// (or no window) currently holds foreground focus. Returns `true` when focus was switched.
+pub(crate) fn restore_external_foreground() -> bool {
     // SAFETY: Inspects foreground window and restores previous external foreground HWND if needed.
     unsafe {
         let fg = GetForegroundWindow();
-        if fg.is_null() {
-            return;
-        }
         let my_pid = GetCurrentProcessId();
-        if window_owner_pid(fg) != my_pid {
-            LAST_EXTERNAL_FOREGROUND.store(fg as usize, Ordering::Release);
-            return;
-        }
-        if read_window_title(fg).starts_with("VoxDock") {
-            return;
+        if !fg.is_null() {
+            if window_owner_pid(fg) != my_pid {
+                LAST_EXTERNAL_FOREGROUND.store(fg as usize, Ordering::Release);
+                return false;
+            }
+            if read_window_title(fg).starts_with("VoxDock") {
+                return false;
+            }
         }
         let saved = LAST_EXTERNAL_FOREGROUND.load(Ordering::Acquire) as Hwnd;
         if !saved.is_null()
@@ -343,18 +382,26 @@ pub fn resign_popup_key_focus() {
             && IsWindowVisible(saved) != 0
             && window_owner_pid(saved) != my_pid
         {
-            let _ = SetForegroundWindow(saved);
-            return;
+            return force_set_foreground(saved);
+        }
+        if fg.is_null() {
+            return false;
         }
         let mut cursor = GetWindow(fg, GW_HWNDNEXT);
         while !cursor.is_null() {
             if IsWindowVisible(cursor) != 0 && window_owner_pid(cursor) != my_pid {
-                let _ = SetForegroundWindow(cursor);
-                return;
+                return force_set_foreground(cursor);
             }
             cursor = GetWindow(cursor, GW_HWNDNEXT);
         }
+        false
     }
+}
+
+/// If a floating popup window accidentally became the foreground window, restores focus
+/// to the last active external application so `Ctrl+V` auto-paste lands in the right editor.
+pub fn resign_popup_key_focus() {
+    let _ = restore_external_foreground();
 }
 
 /// Captures the floating popup HWND under mouse capture / cursor and its initial
